@@ -3,7 +3,8 @@
 </p>
 <h1 align="center">Saltor</h1>
 <p align="center">
-  Macで日本語の文章を編集するときに、<kbd>⌥ Option</kbd> + <kbd>←</kbd> / <kbd>→</kbd> で単語ごとにカーソルを動かせるメニューバーアプリです。
+  日本語の文章を単語ごとに移動できる、MacとWindowsの常駐アプリです。<br>
+  Macでは <kbd>⌥ Option</kbd>、Windowsでは <kbd>Ctrl</kbd> を押しながら <kbd>←</kbd> / <kbd>→</kbd> を押します。
 </p>
 <p align="center">
   <a href="https://saltor-app.github.io/saltor/"><strong>デモサイトを開く</strong></a>
@@ -13,9 +14,11 @@
   <a href="#homebrewでインストール">インストール</a>
   &nbsp; · &nbsp;
   <a href="#macの初期設定">Macの初期設定</a>
+  &nbsp; · &nbsp;
+  <a href="#windowsの初期設定">Windowsの初期設定</a>
 </p>
 
-たとえば「明日は講演でピクニックです。」と誤って変換を確定してしまったとき、文末から <kbd>⌥ Option</kbd> を押しながら <kbd>←</kbd> を4回押すと、9文字分戻って「講演」のすぐ後ろにカーソルが移ります。そのまま「講演」を消して「公園」と打ち直せます。
+たとえば「明日は講演でピクニックです。」と誤って変換を確定してしまったとき、文末から <kbd>⌥ Option</kbd>（Windowsでは <kbd>Ctrl</kbd>）を押しながら <kbd>←</kbd> を4回押すと、9文字分戻って「講演」のすぐ後ろにカーソルが移ります。そのまま「講演」を消して「公園」と打ち直せます。
 
 https://github.com/user-attachments/assets/fc1b560a-bd22-4bac-be9f-ca4c257f321b
 
@@ -33,7 +36,40 @@ https://github.com/user-attachments/assets/fc1b560a-bd22-4bac-be9f-ca4c257f321b
 修正後     明日は公園│でピクニックです。
 ```
 
-`│` はカーソルの位置を表します。Saltorが行うのはカーソルの移動だけで、文字の削除や入力はこれまでどおり手動で行います。デモページではアプリをインストールせずに動作を試せますが、カーソル移動が働くのはページ内の入力欄だけです。なお、デモページとMacのアプリでは単語の区切り方が異なる場合があります。
+`│` はカーソルの位置を表します。Saltorが行うのはカーソルの移動だけで、文字の削除や入力はこれまでどおり手動で行います。デモページではアプリをインストールせずに動作を試せますが、カーソル移動が働くのはページ内の入力欄だけです。なお、デモページとアプリでは単語の区切り方が異なる場合があります。
+
+## Windowsの初期設定
+
+Windows 11（x64）向けの開発版です。Windows版はまだGitHub ReleasesやWinGetに公開していません。MSIと実行ファイルは未署名です。
+
+**MSIでインストール**　[ソースからビルド](#windows版のビルド)した場合は、リポジトリのルートで次のコマンドを実行します。MSIを直接ダブルクリックしてもインストールできます。
+
+```powershell
+msiexec.exe /i ".\dist\Saltor-Windows-x64.msi" /passive /norestart
+```
+
+インストール先は `%LOCALAPPDATA%\Programs\Saltor` です。現在のユーザーだけが使えます。インストールが終わったら、スタートメニューで「Saltor」を検索して開きます。更新時はトレイで「Saltor を終了」を選んでから、新しいMSIを実行してください。
+
+**ZIPで使う**　`Saltor-Windows-x64.zip` を展開し、フォルダー内の `Saltor.exe` を開きます。
+
+1. 初回起動時の「動作確認と使い方」で、IMEをオフにして <kbd>Ctrl</kbd> + <kbd>→</kbd> を押します。「私は│東京都」から「私は東京│都」まで進めば成功です。<kbd>Ctrl</kbd> + <kbd>←</kbd> で戻ります。
+2. 「トレイにしまう」で画面を閉じてもSaltorは動作します。通知領域の青いアイコンをクリックすると、直前の操作結果や設定を確認できます。見当たらない場合は隠れているアイコンを表示してください。
+3. 必要に応じて「サインイン時に起動」をオンにします。アプリを移動するときは、いったんオフにして移動先で設定し直してください。
+
+### Windowsのショートカットと競合
+
+既定の <kbd>Ctrl</kbd> + <kbd>←</kbd> / <kbd>→</kbd> は、[Windows標準の単語移動](https://support.microsoft.com/ja-jp/accessibility/windows/keyboard-shortcuts-in-windows)と同じです。初期設定では対応する入力欄の日本語を含む行で、Saltorが単語の区切りを決めます。英語だけの行や、<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> による範囲選択はそのまま使えます。
+
+| やりたいこと | トレイのメニューで選ぶ項目 |
+| --- | --- |
+| 標準の単語移動を残してSaltorを別のキーで使う | 「Ctrl + 左 Alt + ← / →」。この組み合わせを使うアプリもあります |
+| 英語だけの行でも使う | 「日本語を含む行のみ」のチェックを外す |
+| すべてのキー操作を元のアプリに任せる | 「一時停止」。使い始めるときは「再開」 |
+| 例文をもう一度試す | 「動作確認と使い方…」 |
+
+Windowsの標準入力欄（Edit・Rich Edit）と、UI Automationで選択範囲を取得・変更できる一部の入力欄に対応します。パスワード欄、読み取り専用、長すぎる行、変換中や変換状態を確認できない場合などは標準操作を優先します。IMEをオンにしたまま動かない場合は、変換を確定してIMEをオフにしてください。アプリごとの確認項目は[Windowsでの受入試験](Docs/Windows-checklist.md)にあります。
+
+解析はPC内で行います。入力内容の保存や外部送信、クリップボードの使用、キー入力の再送は行いません。削除する場合は「サインイン時に起動」をオフにし、「Saltor を終了」を選びます。MSI版はWindowsの「設定」→「アプリ」→「インストールされているアプリ」でSaltorをアンインストールします。ZIP版は展開先のフォルダーを削除します。ユーザーごとの設定は `HKEY_CURRENT_USER\Software\Saltor` に残ります。
 
 ## Homebrewでインストール
 
@@ -88,7 +124,32 @@ Saltorは、カーソル移動に必要な文章の解析をすべて手元のMa
 
 ## 開発
 
-### ソースからビルド
+### Windows版のビルド
+
+Windows 11（x64）、Visual Studio 2022 Build Toolsの「C++ によるデスクトップ開発」（MSVC x64とWindows 11 SDK）、[Rust](https://www.rust-lang.org/tools/install) 1.88以降のMSVC版、PowerShellを使います。初回はCargoの依存パッケージをダウンロードします。リポジトリのルートで実行してください。
+
+```powershell
+.\Scripts\build-windows.ps1 -Test -Installer
+```
+
+`-Test` でRustとWindows版のテストを実行します。`-Installer` を付けると初回にNuGetからWiXを取得し、SHA-256を照合してからMSIを作成します。ZIPだけ必要な場合は `-Installer` を省略できます。[Windows用ワークフロー](.github/workflows/windows.yml)はMSIを検証し、`dist` 内のMSI・ZIP・`SHA256SUMS-Windows.txt` をビルド成果物として保存します。
+
+<details>
+<summary>配布担当者向け — Windows版の公開後に使えるコマンド</summary>
+
+最新の正式リリースに上記3ファイルを添付すると、次のコマンドでダウンロードできます。Windows版が未公開の間は使えません。
+
+```powershell
+curl.exe -fL https://github.com/saltor-app/saltor/releases/latest/download/Saltor-Windows-x64.msi -o Saltor-Windows-x64.msi
+if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+Get-FileHash .\Saltor-Windows-x64.msi -Algorithm SHA256
+```
+
+リリースの `SHA256SUMS-Windows.txt` と一致することを確認し、ダウンロードしたフォルダーで `msiexec.exe /i ".\Saltor-Windows-x64.msi" /passive /norestart` を実行します。
+
+</details>
+
+### Mac版のビルド
 
 GitHub Actionsで[macOSのビルドとテスト](https://github.com/saltor-app/saltor/actions/workflows/mac.yml)および[Homebrewからのインストールと削除](https://github.com/saltor-app/homebrew-tap/actions/workflows/install.yml)を確認できます。各アプリの入力欄や日本語IMEでの動作は、[Macでの受入試験](Docs/Mac-checklist.md)を参照してください。
 
@@ -125,4 +186,5 @@ Swift Package Manager 単体でテストを実行する場合は、あらかじ�
 
 - [実装の構成](Docs/Architecture.md)
 - [Macでの受入試験](Docs/Mac-checklist.md)
+- [Windowsでの受入試験](Docs/Windows-checklist.md)
 - [サードパーティのライセンス](Resources/ThirdPartyNotices.txt)
