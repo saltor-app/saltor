@@ -7,7 +7,7 @@ cask "saltor" do
   desc "Move the cursor by Japanese words with Option and the arrow keys"
   homepage "https://saltor-app.github.io/saltor/"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
   depends_on arch: :arm64
 
   app "Saltor.app"
