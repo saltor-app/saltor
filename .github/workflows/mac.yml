@@ -1,0 +1,19 @@
+name: macOS build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the model and run tests
+        run: make test
+      - name: Package and verify
+        run: |
+          make app
+          ditto -c -k --keepParent dist/Saltor.app dist/Saltor.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Saltor-macOS
+          path: dist/Saltor.app.zip

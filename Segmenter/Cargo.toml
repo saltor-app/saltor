@@ -1,0 +1,16 @@
+[package]
+name = "saltor_segmenter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+vaporetto = "=0.6.5"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

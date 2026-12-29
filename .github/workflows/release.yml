@@ -1,0 +1,59 @@
+name: Release macOS app
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Determine release tag
+        id: meta
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: Check the model and run tests
+        run: make test
+      - name: Build and package Saltor.app
+        run: |
+          make app
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ steps.meta.outputs.version }}" dist/Saltor.app/Contents/Info.plist
+          codesign --force --sign "${SIGN_IDENTITY:--}" --options runtime dist/Saltor.app
+          codesign --verify --strict --verbose=2 dist/Saltor.app
+          ditto -c -k --keepParent dist/Saltor.app dist/Saltor.app.zip
+          (cd dist && shasum -a 256 Saltor.app.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(awk '{print $1}' dist/SHA256SUMS.txt)"
+          notes="$(cat <<EOF
+          ## Homebrew でのインストール (Apple Silicon / macOS 14+)
+
+          \`\`\`sh
+          brew install --cask --no-quarantine saltor-app/tap/saltor
+          \`\`\`
+
+          - SHA-256 (\`Saltor.app.zip\`): \`${sha}\`
+          EOF
+          )"
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            gh release upload "${{ steps.meta.outputs.tag }}" dist/Saltor.app.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "${{ steps.meta.outputs.tag }}" dist/Saltor.app.zip dist/SHA256SUMS.txt \
+              --title "Saltor ${{ steps.meta.outputs.tag }}" \
+              --notes "$notes"
+          fi

@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saltor — 日本語カーソル移動デモ</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #f5f5f7);
+    color: var(--foreground, #1d1d1f);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    letter-spacing: 0;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    --s-blue: #0071e3;
+    --s-blue-hover: #0077ed;
+    --s-blue-soft: rgba(0, 113, 227, 0.14);
+    --s-blue-ring: rgba(0, 113, 227, 0.24);
+    --s-green: #34c759;
+    --s-chrome-bg: color-mix(in srgb, var(--card, #ffffff) 74%, transparent);
+    --s-hairline: var(--border, rgba(0, 0, 0, 0.09));
+    --s-specular: rgba(255, 255, 255, 0.55);
+  }
+
+  .shell {
+    max-width: 51rem;
+    margin: 0 auto;
+    padding: 2.25rem 1.5rem 3.5rem;
+  }
+
+  /* Typography hierarchy (§15: size-specific tracking & leading) */
+  .s-hero {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .s-app-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 0.875rem;
+    background: linear-gradient(180deg, #3294ff 0%, #0066dc 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.625rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+    box-shadow:
+      0 8px 20px rgba(0, 102, 220, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    user-select: none;
+  }
+  .s-hero-title {
+    margin: 0;
+    font-size: clamp(1.625rem, 3vw, 2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.028em;
+    font-optical-sizing: auto;
+  }
+  .s-hero-sub {
+    margin: 0.25rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    letter-spacing: -0.005em;
+    color: var(--muted-foreground, #6e6e73);
+  }
+
+  /* Section 1: Install & Run Card */
+  .s-card {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #1d1d1f);
+    border: 1px solid var(--s-hairline);
+    border-radius: 1.125rem;
+    padding: 1.375rem 1.5rem;
+    margin-bottom: 1.125rem;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+  }
+  .s-eyebrow {
+    margin: 0 0 0.2rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--s-blue);
+  }
+  .s-heading {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.018em;
+  }
+  .s-lead {
+    margin: 0 0 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--muted-foreground, #6e6e73);
+  }
+
+  .s-code-well {
+    position: relative;
+    border-radius: 0.75rem;
+    background: var(--muted, #f5f5f7);
+    border: 1px solid var(--s-hairline);
+    padding: 0.8125rem 5.5rem 0.8125rem 0.9375rem;
+  }
+  .s-code-well pre {
+    margin: 0;
+    font-family: var(--font-mono, "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    color: var(--foreground, #1d1d1f);
+  }
+  .s-copy-btn {
+    position: absolute;
+    top: 50%;
+    right: 0.625rem;
+    transform: translateY(-50%);
+    appearance: none;
+    border: 1px solid var(--s-hairline);
+    background: var(--card, #ffffff);
+    color: var(--foreground, #1d1d1f);
+    border-radius: 9999px;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 100ms ease-out, background 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+  .s-copy-btn:hover {
+    background: var(--accent, #eef4ff);
+    color: var(--accent-foreground, var(--s-blue));
+  }
+  /* §1 Response: immediate feedback on pointer-down */
+  .s-copy-btn:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+  .s-copy-btn.copied {
+    background: var(--s-green);
+    border-color: var(--s-green);
+    color: #ffffff;
+  }
+
+  .s-install-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-top: 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground, #6e6e73);
+  }
+  .s-details {
+    margin-top: 0.625rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground, #6e6e73);
+  }
+  .s-details summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--s-blue);
+    list-style: none;
+    user-select: none;
+  }
+  .s-details summary::-webkit-details-marker { display: none; }
+  .s-details summary::before {
+    content: "›";
+    display: inline-block;
+    font-size: 1rem;
+    line-height: 1;
+    transition: transform 180ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  .s-details[open] summary::before {
+    transform: rotate(90deg);
+  }
+  .s-details[open] .s-code-well {
+    margin-top: 0.5rem;
+    padding-right: 1rem;
+  }
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05rem 0.4rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--s-hairline);
+    background: var(--card, #ffffff);
+    font-family: var(--font-mono, "SF Mono", ui-monospace, monospace);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--foreground, #1d1d1f);
+  }
+
+  /* Section 2: macOS Translucent Window (§12 Materials & depth) */
+  .s-window {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #1d1d1f);
+    border: 1px solid var(--s-hairline);
+    border-radius: 1.125rem;
+    overflow: hidden;
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.06),
+      0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .s-titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1.125rem;
+    background: var(--s-chrome-bg);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid var(--s-hairline);
+    box-shadow: inset 0 1px 0 var(--s-specular);
+  }
+  .s-lights {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .s-light {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+  }
+  .s-light.r { background: #ff5f57; }
+  .s-light.y { background: #febc2e; }
+  .s-light.g { background: #28c840; }
+  .s-win-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    color: var(--foreground, #1d1d1f);
+  }
+  .s-status-pill {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    background: var(--secondary, #f2f2f7);
+    color: var(--muted-foreground, #6e6e73);
+    font-family: var(--font-mono, "SF Mono", ui-monospace, monospace);
+    white-space: nowrap;
+    transition: background 180ms ease, color 180ms ease;
+  }
+  .s-status-pill.active-move {
+    background: var(--s-blue-soft);
+    color: var(--s-blue);
+  }
+
+  .s-window-body {
+    padding: 1.25rem 1.375rem 1.375rem;
+  }
+
+  /* Spring-gliding Segmented Sample Bar (§3 Interruptible + §4 Critically damped spring) */
+  .s-samples-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.9375rem;
+  }
+  .s-samples-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--muted-foreground, #6e6e73);
+  }
+  .s-segmented {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 0.75rem;
+    background: var(--muted, #efeff4);
+  }
+  .s-seg-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 0.55rem;
+    background: var(--card, #ffffff);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width, height;
+  }
+  .s-chip {
+    position: relative;
+    z-index: 1;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground, #6e6e73);
+    padding: 0.32rem 0.7rem;
+    border-radius: 0.55rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color 140ms ease, transform 90ms ease-out;
+  }
+  .s-chip:hover {
+    color: var(--foreground, #1d1d1f);
+  }
+  .s-chip:active {
+    transform: scale(0.96);
+  }
+  .s-chip.active {
+    color: var(--foreground, #1d1d1f);
+  }
+
+  /* Free Input Area */
+  .s-textarea {
+    width: 100%;
+    min-height: 5.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--s-hairline);
+    background: var(--background, #ffffff);
+    color: var(--foreground, #1d1d1f);
+    font-family: inherit;
+    font-size: 1.25rem;
+    line-height: 1.65;
+    letter-spacing: 0.005em;
+    resize: vertical;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .s-textarea:focus {
+    border-color: var(--s-blue);
+    box-shadow: 0 0 0 3.5px var(--s-blue-ring);
+  }
+
+  /* Controls (§1 instant press response + §16 Agency/Undo) */
+  .s-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.875rem;
+  }
+  .s-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .s-btn {
+    appearance: none;
+    border: none;
+    background: var(--secondary, #efeff4);
+    color: var(--secondary-foreground, #1d1d1f);
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    transition: background 140ms ease, color 140ms ease, transform 90ms ease-out;
+  }
+  .s-btn:hover {
+    background: var(--accent, #e5e5ea);
+    color: var(--accent-foreground, #1d1d1f);
+  }
+  .s-btn:active {
+    transform: scale(0.96);
+  }
+  .s-btn.primary {
+    background: var(--s-blue);
+    color: #ffffff;
+  }
+  .s-btn.primary:hover {
+    background: var(--s-blue-hover);
+    color: #ffffff;
+  }
+  .s-btn.undo {
+    background: var(--s-blue-soft);
+    color: var(--s-blue);
+  }
+  .s-btn.hidden { display: none; }
+
+  /* Authentic iOS/macOS Switch (thumb widens subtly on pointerdown!) */
+  .s-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground, #6e6e73);
+    cursor: pointer;
+    user-select: none;
+  }
+  .s-switch {
+    position: relative;
+    width: 2.5rem;
+    height: 1.5rem;
+    display: inline-block;
+  }
+  .s-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .s-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: var(--border, #d1d1d6);
+    transition: background 200ms ease;
+  }
+  .s-slider::before {
+    content: "";
+    position: absolute;
+    width: 1.25rem;
+    height: 1.25rem;
+    left: 0.125rem;
+    top: 0.125rem;
+    border-radius: 9999px;
+    background: #ffffff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 110ms ease-out;
+  }
+  .s-switch:active .s-slider::before {
+    width: 1.5rem;
+  }
+  .s-switch input:checked + .s-slider {
+    background: var(--s-green);
+  }
+  .s-switch input:checked + .s-slider::before {
+    transform: translateX(1rem);
+  }
+  .s-switch:active input:checked + .s-slider::before {
+    transform: translateX(0.75rem);
+  }
+
+  /* Fluid Spring & Draggable Word-Stop Preview (§2, §3, §4, §5, §6, §9) */
+  .s-preview-well {
+    margin-top: 1rem;
+    padding: 0.9375rem 1rem 1rem;
+    border-radius: 0.875rem;
+    background: var(--muted, #f5f5f7);
+    border: 1px solid var(--s-hairline);
+  }
+  .s-preview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.01em;
+    color: var(--muted-foreground, #6e6e73);
+    margin-bottom: 0.625rem;
+  }
+  .s-track-viewport {
+    position: relative;
+    overflow-x: auto;
+    padding: 0.35rem 0.25rem 0.45rem;
+    touch-action: pan-y;
+    cursor: grab;
+    /* §12 Scroll edge softness */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  }
+  .s-track-viewport.dragging {
+    cursor: grabbing;
+  }
+  .s-track {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.625rem;
+    min-height: 2.85rem;
+    font-size: 1.25rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    user-select: none;
+  }
+  /* Spring-animated active word highlight pill */
+  .s-word-pill {
+    position: absolute;
+    top: 0.15rem;
+    bottom: 0.15rem;
+    left: 0;
+    border-radius: 0.5rem;
+    background: var(--s-blue-soft);
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width;
+  }
+  /* Spring-animated fluid caret (1:1 draggable, interruptible, velocity-preserving!) */
+  .s-fluid-caret {
+    position: absolute;
+    top: 0.1rem;
+    bottom: 0.1rem;
+    left: 0;
+    width: 2.5px;
+    border-radius: 9999px;
+    background: var(--s-blue);
+    box-shadow: 0 0 0 2.5px rgba(0, 113, 227, 0.18);
+    pointer-events: none;
+    will-change: transform;
+    z-index: 3;
+  }
+  .s-fluid-caret::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--s-blue);
+  }
+  .s-stop-tick {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    width: 1.5px;
+    height: 1.15em;
+    margin: 0 2px;
+    border-radius: 1px;
+    background: var(--muted-foreground, #86868b);
+    opacity: 0.3;
+    flex-shrink: 0;
+  }
+  .s-stop-anchor {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    width: 0;
+    height: 1.15em;
+  }
+  .s-glyph {
+    position: relative;
+    z-index: 2;
+    display: inline-block;
+    padding: 0 0.5px;
+    border-radius: 3px;
+  }
+  .s-glyph.is-selected {
+    background: rgba(0, 113, 227, 0.2);
+  }
+  .s-glyph.is-break {
+    font-size: 0.6875rem;
+    font-family: var(--font-mono, "SF Mono", ui-monospace, monospace);
+    padding: 0.1rem 0.35rem;
+    margin: 0 0.125rem;
+    border-radius: 0.35rem;
+    background: var(--card, #ffffff);
+    border: 1px solid var(--s-hairline);
+    color: var(--muted-foreground, #6e6e73);
+  }
+  .s-empty-hint {
+    font-size: 0.875rem;
+    color: var(--muted-foreground, #86868b);
+    padding: 0.25rem 0.5rem;
+  }
+
+  /* §14 Accessibility: Reduced Motion, Reduced Transparency, High Contrast */
+  @media (prefers-reduced-motion: reduce) {
+    .s-btn, .s-chip, .s-copy-btn, .s-slider, .s-slider::before, .s-details summary::before {
+      transition: opacity 150ms ease, background 150ms ease, color 150ms ease !important;
+      transform: none !important;
+    }
+    .s-switch input:checked + .s-slider::before {
+      transform: translateX(1rem) !important;
+    }
+    .s-copy-btn:active {
+      transform: translateY(-50%) !important;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .s-titlebar {
+      background: var(--card, #ffffff);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .s-card, .s-window, .s-code-well, .s-preview-well, .s-textarea {
+      border-width: 1.5px;
+      border-color: var(--foreground, #1d1d1f);
+    }
+    .s-stop-tick { opacity: 0.7; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="s-hero">
+    <div class="s-app-icon" aria-hidden="true">語</div>
+    <div>
+      <h1 class="s-hero-title">Saltor</h1>
+      <p class="s-hero-sub">macOS で、確定済みの日本語を ⌥ + ← / → で単語ごとに移動する。</p>
+    </div>
+  </header>
+
+  <!-- 1. 実行方法 -->
+  <section class="s-card">
+    <p class="s-eyebrow">Install &amp; Run</p>
+    <h2 class="s-heading">実行方法</h2>
+    <p class="s-lead">macOS 14 以降（Apple Silicon）では Homebrew で 1 行インストールできます。下のデモ画面ではブラウザ上で動きをそのまま試せます。</p>
+
+    <div class="s-code-well">
+      <pre id="brewCmd">brew install --cask --no-quarantine saltor-app/tap/saltor</pre>
+      <button id="btnCopyBrew" class="s-copy-btn" type="button">コピー</button>
+    </div>
+
+    <div class="s-install-meta">
+      <span>初回起動後、「システム設定 → プライバシーとセキュリティ → アクセシビリティ」で <strong>Saltor</strong> を許可します。</span>
+    </div>
+
+    <details class="s-details">
+      <summary>ソースからビルドする場合</summary>
+      <div class="s-code-well">
+        <pre>make test &amp;&amp; make app &amp;&amp; open dist</pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- 2. デモ入力画面 -->
+  <section class="s-window" aria-label="Saltor デモ入力画面">
+    <div class="s-titlebar">
+      <div class="s-lights" aria-hidden="true">
+        <span class="s-light r"></span>
+        <span class="s-light y"></span>
+        <span class="s-light g"></span>
+      </div>
+      <div class="s-win-title">Saltor — デモ入力画面</div>
+      <div id="statusText" class="s-status-pill">⌥ ← / → で移動</div>
+    </div>
+
+    <div class="s-window-body">
+      <div class="s-samples-row">
+        <span class="s-samples-label">サンプル</span>
+        <div id="samples" class="s-segmented" role="tablist" aria-label="サンプル例文">
+          <div id="sampleIndicator" class="s-seg-indicator" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <textarea id="editor" class="s-textarea" spellcheck="false" aria-label="テスト入力欄" placeholder="任意の文章を入力して ⌥ / Alt + ← / → を押してください">私は東京都に住んでいます。</textarea>
+
+      <div class="s-toolbar">
+        <div class="s-btn-group">
+          <button id="btnLeft" class="s-btn primary" type="button">← 前の単語</button>
+          <button id="btnRight" class="s-btn primary" type="button">次の単語 →</button>
+          <button id="btnStart" class="s-btn" type="button">先頭へ</button>
+          <button id="btnClear" class="s-btn" type="button">クリア</button>
+          <button id="btnUndoClear" class="s-btn undo hidden" type="button">元に戻す</button>
+        </div>
+
+        <label class="s-switch-wrap">
+          <span>日本語を含む行のみ</span>
+          <span class="s-switch">
+            <input id="chkJapaneseOnly" type="checkbox" checked>
+            <span class="s-slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <div class="s-preview-well">
+        <div class="s-preview-meta">
+          <span>停止位置トラック（<kbd>⌥ / Alt</kbd> + <kbd>←</kbd><kbd>→</kbd>・クリック・またはドラッグ＆フリックで移動）</span>
+          <span id="posLabel">位置 2 / 13</span>
+        </div>
+        <div id="trackViewport" class="s-track-viewport">
+          <div id="track" class="s-track">
+            <div id="wordPill" class="s-word-pill" aria-hidden="true"></div>
+            <div id="fluidCaret" class="s-fluid-caret" aria-hidden="true"></div>
+            <div id="trackContent"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // === 1. Saltor Navigation Engine (faithful port of Boundaries / TextWindow / Navigator) ===
+  const EXACT_PREDICTIONS = {
+    "私は東京都に住んでいます。": [1, 2, 4, 5, 6, 8, 9, 10, 12, 13],
+    "macOSでSwiftUIを使う": [5, 6, 13, 14, 16],
+    "版2.1  更新": [1, 2, 3, 4, 5, 6, 8],
+    "私🧑‍💻は": [1, 6, 7],
+    "👨‍👩‍👧‍👦と猫": [11, 12, 13],
+    "私": [1],
+    "猫": [1],
+    "か\u3099好き": [2, 4],
+    "明日10時": [2, 4, 5],
+    "Hello world": [5, 6, 11],
+  };
+
+  const SAMPLES = [
+    { label: "基本例文", text: "私は東京都に住んでいます。", pos: 2 },
+    { label: "英日混在", text: "macOSでSwiftUIを使う", pos: 5 },
+    { label: "小数・空白", text: "版2.1  更新", pos: 2 },
+    { label: "絵文字", text: "私🧑‍💻は", pos: 1 },
+    { label: "改行・空行", text: "私\n\n猫", pos: 2 },
+    { label: "英語のみ", text: "Hello world", pos: 0 },
+  ];
+
+  const graphemeSeg = typeof Intl !== "undefined" && Intl.Segmenter
+    ? new Intl.Segmenter("ja", { granularity: "grapheme" }) : null;
+  const wordSeg = typeof Intl !== "undefined" && Intl.Segmenter
+    ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
+
+  function splitGraphemes(str) {
+    return graphemeSeg ? Array.from(graphemeSeg.segment(str), s => s.segment) : Array.from(str);
+  }
+
+  function isBreakUnit(u) {
+    return u === 10 || u === 13 || u === 0x2028 || u === 0x2029;
+  }
+
+  function containsJapaneseUTF16(text, start, end) {
+    for (let i = start; i < end; i++) {
+      const u = text.charCodeAt(i);
+      if (
+        u === 0x3005 || (u >= 0x3040 && u <= 0x30FF) || (u >= 0x3400 && u <= 0x4DBF) ||
+        (u >= 0x4E00 && u <= 0x9FFF) || (u >= 0xF900 && u <= 0xFAFF) || (u >= 0xFF66 && u <= 0xFF9F)
+      ) return true;
+      if (u >= 0xD840 && u <= 0xD888 && i + 1 < end) {
+        const low = text.charCodeAt(i + 1);
+        if (low >= 0xDC00 && low <= 0xDFFF && (u < 0xD888 || low <= 0xDFAF)) return true;
+      }
+    }
+    return false;
+  }
+
+  function classifyChar(ch) {
+    const cps = Array.from(ch, c => c.codePointAt(0));
+    if (cps.length === 1) {
+      const v = cps[0];
+      if (
+        (v >= 0x3041 && v <= 0x3096) || (v >= 0x30A1 && v <= 0x30FA) ||
+        (v >= 0x3400 && v <= 0x4DBF) || (v >= 0x4E00 && v <= 0x9FFF) ||
+        v === 0x30FC || v === 0x3005
+      ) return "other";
+      if ((v >= 48 && v <= 57) || (v >= 0xFF10 && v <= 0xFF19)) return "digit";
+      if (
+        (v >= 65 && v <= 90) || (v >= 97 && v <= 122) ||
+        (v >= 0xFF21 && v <= 0xFF3A) || (v >= 0xFF41 && v <= 0xFF5A)
+      ) return "latin";
+      if (v === 46 || v === 0xFF0E) return "dot";
+      if (v === 0x20 || v === 0x09 || v === 0x3000) return "space";
+      if ([0x3001, 0x3002, 0xFF01, 0xFF0C, 0xFF1F, 0x300C, 0x300D, 0x300E, 0x300F, 0xFF08, 0xFF09].includes(v)) {
+        return "isolated";
+      }
+    }
+    if (/^\s+$/u.test(ch)) return "space";
+    if (/^\p{P}+$/u.test(ch) || /\p{Emoji}/u.test(ch)) return "isolated";
+    return "other";
+  }
+
+  function predictEnds(line) {
+    if (!line.length) return [];
+    if (Object.prototype.hasOwnProperty.call(EXACT_PREDICTIONS, line)) {
+      return EXACT_PREDICTIONS[line];
+    }
+    const ends = [];
+    let off = 0;
+    const iter = wordSeg ? Array.from(wordSeg.segment(line), s => s.segment) : splitGraphemes(line);
+    for (const part of iter) {
+      off += part.length;
+      ends.push(off);
+    }
+    return ends;
+  }
+
+  function shouldStop(prev, curr, offset, predictions, state) {
+    if (
+      (prev === "digit" && curr === "digit") || (prev === "latin" && curr === "latin") ||
+      (prev === "digit" && curr === "latin") || (prev === "latin" && curr === "digit") ||
+      (prev === "space" && curr === "space")
+    ) return false;
+    if (prev === "other" && curr === "other") {
+      while (state.i < predictions.length && predictions[state.i] < offset) state.i++;
+      return state.i < predictions.length && predictions[state.i] === offset;
+    }
+    return true;
+  }
+
+  function forEachStop(line, predictions, visit) {
+    const chars = splitGraphemes(line);
+    if (!visit(0) || chars.length === 0) return;
+    let prevAdj = classifyChar(chars[0]);
+    let currOffset = chars[0].length;
+    if (chars.length === 1) { visit(currOffset); return; }
+    let currRaw = classifyChar(chars[1]);
+    let nextOffset = currOffset + chars[1].length;
+    const st = { i: 0 };
+    for (let i = 2; i < chars.length; i++) {
+      const nextRaw = classifyChar(chars[i]);
+      const currAdj = (currRaw === "dot" && prevAdj === "digit" && nextRaw === "digit") ? "latin" : currRaw;
+      if (shouldStop(prevAdj, currAdj, currOffset, predictions, st)) {
+        if (!visit(currOffset)) return;
+      }
+      prevAdj = currAdj;
+      currRaw = nextRaw;
+      currOffset = nextOffset;
+      nextOffset += chars[i].length;
+    }
+    if (shouldStop(prevAdj, currRaw, currOffset, predictions, st)) {
+      if (!visit(currOffset)) return;
+    }
+    visit(nextOffset);
+  }
+
+  function nextStop(position, direction, line, predictions) {
+    let ans = null;
+    if (direction === "right") {
+      forEachStop(line, predictions, stop => {
+        if (stop > position) { ans = stop; return false; }
+        return true;
+      });
+    } else {
+      forEachStop(line, predictions, stop => {
+        if (stop >= position) return false;
+        ans = stop;
+        return true;
+      });
+    }
+    return ans;
+  }
+
+  function computeTarget(text, selStart, selEnd, direction, japaneseOnly) {
+    if (!text.length) return { pass: true, reason: "テキストが空です" };
+    const anchor = direction === "left" ? selStart : selEnd;
+    if (anchor > 0 && anchor < text.length && text.charCodeAt(anchor - 1) === 13 && text.charCodeAt(anchor) === 10) {
+      return { pass: true, reason: "CRLFの途中位置" };
+    }
+    let left = anchor;
+    while (left > 0 && !isBreakUnit(text.charCodeAt(left - 1))) left--;
+    let right = anchor;
+    while (right < text.length && !isBreakUnit(text.charCodeAt(right))) right++;
+
+    const before = left === 0 ? 0
+      : (left >= 2 && text.charCodeAt(left - 2) === 13 && text.charCodeAt(left - 1) === 10 ? 2 : 1);
+    const after = right === text.length ? 0
+      : (right + 1 < text.length && text.charCodeAt(right) === 13 && text.charCodeAt(right + 1) === 10 ? 2 : 1);
+
+    if (japaneseOnly) {
+      let jp = false;
+      if (left < right) {
+        jp = containsJapaneseUTF16(text, left, right);
+      } else if (direction === "right") {
+        const s = right + after;
+        let e = s;
+        while (e < text.length && !isBreakUnit(text.charCodeAt(e))) e++;
+        jp = containsJapaneseUTF16(text, s, e);
+      } else {
+        const e = left - before;
+        let s = e;
+        while (s > 0 && !isBreakUnit(text.charCodeAt(s - 1))) s--;
+        jp = containsJapaneseUTF16(text, s, e);
+      }
+      if (!jp) return { pass: true, reason: "非日本語行（標準操作）" };
+    }
+
+    if (selEnd > selStart) return { target: anchor, reason: "選択を端へ畳み込み" };
+
+    const line = text.slice(left, right);
+    const relative = anchor - left;
+    if (direction === "left" && relative === 0) return { target: left - before, reason: "改行を越えて移動" };
+    if (direction === "right" && relative === line.length) return { target: anchor + after, reason: "改行を越えて移動" };
+
+    const ends = predictEnds(line);
+    const stop = nextStop(relative, direction, line, ends);
+    if (stop === null) return { pass: true, reason: "標準操作" };
+    return { target: left + stop, reason: `${anchor} → ${left + stop}` };
+  }
+
+  // === 2. Apple Fluid Physics Primitives (§4 Spring, §6 Projection, §9 Rubberband) ===
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Apple's exact momentum projection (§6)
+  function project(initialVelocity, decelerationRate = 0.996) {
+    return (initialVelocity / 1000) * decelerationRate / (1 - decelerationRate);
+  }
+
+  // Apple's exact rubber-banding function (§9)
+  function rubberband(overshoot, dimension, constant = 0.55) {
+    return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+  }
+
+  // Interruptible 1D spring parameterized by Apple's (damping, response) (§3, §4, §5)
+  class AppleSpring {
+    constructor(value = 0, damping = 1.0, response = 0.3) {
+      this.value = value;
+      this.target = value;
+      this.velocity = 0;
+      this.damping = damping;
+      this.response = response;
+      this.settled = true;
+    }
+    snap(value) {
+      this.value = value;
+      this.target = value;
+      this.velocity = 0;
+      this.settled = true;
+    }
+    retarget(target, { damping = this.damping, response = this.response, velocity } = {}) {
+      this.target = target;
+      this.damping = damping;
+      this.response = response;
+      if (velocity !== undefined) this.velocity = velocity;
+      if (prefersReducedMotion()) {
+        this.snap(target);
+        return;
+      }
+      this.settled = false;
+    }
+    step(dt) {
+      if (this.settled) return this.value;
+      const clampedDt = Math.min(dt, 0.032);
+      const omega = (2 * Math.PI) / Math.max(this.response, 0.05);
+      const stiffness = omega * omega;
+      const dampingCoeff = 2 * this.damping * omega;
+      // Sub-step twice for unconditionally smooth stability
+      const h = clampedDt * 0.5;
+      for (let i = 0; i < 2; i++) {
+        const accel = -stiffness * (this.value - this.target) - dampingCoeff * this.velocity;
+        this.velocity += accel * h;
+        this.value += this.velocity * h;
+      }
+      if (Math.abs(this.value - this.target) < 0.08 && Math.abs(this.velocity) < 0.5) {
+        this.snap(this.target);
+      }
+      return this.value;
+    }
+  }
+
+  // === 3. DOM Bindings & Fluid Controllers ===
+  const editor = document.getElementById("editor");
+  const samplesEl = document.getElementById("samples");
+  const sampleIndicator = document.getElementById("sampleIndicator");
+  const trackViewport = document.getElementById("trackViewport");
+  const trackEl = document.getElementById("track");
+  const trackContent = document.getElementById("trackContent");
+  const wordPill = document.getElementById("wordPill");
+  const fluidCaret = document.getElementById("fluidCaret");
+  const posLabel = document.getElementById("posLabel");
+  const statusText = document.getElementById("statusText");
+  const chkJapaneseOnly = document.getElementById("chkJapaneseOnly");
+  const btnCopyBrew = document.getElementById("btnCopyBrew");
+  const brewCmd = document.getElementById("brewCmd");
+  const btnUndoClear = document.getElementById("btnUndoClear");
+
+  // Copy Homebrew command with instant confirmation
+  btnCopyBrew.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(brewCmd.textContent.trim());
+      btnCopyBrew.textContent = "コピー済";
+      btnCopyBrew.classList.add("copied");
+      setTimeout(() => {
+        btnCopyBrew.textContent = "コピー";
+        btnCopyBrew.classList.remove("copied");
+      }, 1500);
+    } catch {
+      btnCopyBrew.textContent = "選択してコピー";
+    }
+  });
+
+  // Spring state for Segmented Sample Indicator + Caret + Word Highlight Pill
+  const segX = new AppleSpring(0, 1.0, 0.28);
+  const segY = new AppleSpring(0, 1.0, 0.28);
+  const segW = new AppleSpring(0, 1.0, 0.28);
+  const segH = new AppleSpring(0, 1.0, 0.28);
+  const caretX = new AppleSpring(0, 1.0, 0.24);
+  const pillX = new AppleSpring(0, 1.0, 0.28);
+  const pillW = new AppleSpring(0, 1.0, 0.28);
+
+  let rafId = null;
+  let lastFrameTime = 0;
+  let hasSegInit = false;
+  let hasCaretInit = false;
+  let isDraggingCaret = false;
+  let activeChip = null;
+  let undoBuffer = null;
+
+  // Map of UTF-16 offset -> x position inside trackEl, plus sorted stop anchors
+  let offsetPositions = new Map();
+  let sortedStopOffsets = [];
+  let minTrackX = 0;
+  let maxTrackX = 0;
+
+  function ensureFrameLoop() {
+    if (rafId !== null) return;
+    lastFrameTime = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    const dt = Math.max(0.001, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    segX.step(dt);
+    segY.step(dt);
+    segW.step(dt);
+    segH.step(dt);
+    if (activeChip) {
+      sampleIndicator.style.opacity = "1";
+      sampleIndicator.style.transform = `translate3d(${segX.value.toFixed(2)}px, ${segY.value.toFixed(2)}px, 0)`;
+      sampleIndicator.style.width = `${segW.value.toFixed(2)}px`;
+      sampleIndicator.style.height = `${segH.value.toFixed(2)}px`;
+    } else {
+      sampleIndicator.style.opacity = "0";
+    }
+
+    if (!isDraggingCaret) {
+      caretX.step(dt);
+    }
+    pillX.step(dt);
+    pillW.step(dt);
+
+    if (offsetPositions.size > 0) {
+      fluidCaret.style.opacity = "1";
+      fluidCaret.style.transform = `translate3d(${(caretX.value - 1.25).toFixed(2)}px, 0, 0)`;
+      if (pillW.value > 1) {
+        wordPill.style.opacity = "1";
+        wordPill.style.transform = `translate3d(${pillX.value.toFixed(2)}px, 0, 0)`;
+        wordPill.style.width = `${pillW.value.toFixed(2)}px`;
+      } else {
+        wordPill.style.opacity = "0";
+      }
+    } else {
+      fluidCaret.style.opacity = "0";
+      wordPill.style.opacity = "0";
+    }
+
+    const allSettled =
+      segX.settled && segY.settled && segW.settled && segH.settled &&
+      (isDraggingCaret || caretX.settled) && pillX.settled && pillW.settled;
+    if (!allSettled) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = null;
+    }
+  }
+
+  function moveSampleIndicator(chip, immediate = false) {
+    activeChip = chip;
+    if (!chip) {
+      sampleIndicator.style.opacity = "0";
+      return;
+    }
+    const x = chip.offsetLeft;
+    const y = chip.offsetTop;
+    const w = chip.offsetWidth;
+    const h = chip.offsetHeight;
+    if (immediate || !hasSegInit || prefersReducedMotion()) {
+      segX.snap(x);
+      segY.snap(y);
+      segW.snap(w);
+      segH.snap(h);
+      hasSegInit = true;
+    } else {
+      segX.retarget(x, { damping: 1.0, response: 0.28 });
+      segY.retarget(y, { damping: 1.0, response: 0.28 });
+      segW.retarget(w, { damping: 1.0, response: 0.28 });
+      segH.retarget(h, { damping: 1.0, response: 0.28 });
+    }
+    ensureFrameLoop();
+  }
+
+  function setStatus(msg, highlight = false) {
+    statusText.textContent = msg;
+    statusText.classList.toggle("active-move", highlight);
+  }
+
+  // Populate segmented sample chips
+  const chipButtons = [];
+  SAMPLES.forEach((s, i) => {
+    const btn = document.createElement("button");
+    btn.className = "s-chip" + (i === 0 ? " active" : "");
+    btn.type = "button";
+    btn.role = "tab";
+    btn.setAttribute("aria-selected", i === 0 ? "true" : "false");
+    btn.textContent = s.label;
+    btn.addEventListener("click", () => {
+      chipButtons.forEach(c => {
+        c.classList.remove("active");
+        c.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      moveSampleIndicator(btn, false);
+      undoBuffer = null;
+      btnUndoClear.classList.add("hidden");
+      editor.value = s.text;
+      editor.focus();
+      editor.setSelectionRange(s.pos, s.pos);
+      setStatus(`サンプル: ${s.label}`, false);
+      rebuildTrack(true);
+    });
+    samplesEl.appendChild(btn);
+    chipButtons.push(btn);
+  });
+
+  function updateCaretTarget(animate = true, springOpts = {}) {
+    const selStart = editor.selectionStart;
+    const selEnd = editor.selectionEnd;
+    const textLen = editor.value.length;
+    posLabel.textContent = selEnd > selStart
+      ? `選択 ${selStart}..${selEnd} / ${textLen}`
+      : `位置 ${selStart} / ${textLen}`;
+
+    if (offsetPositions.size === 0) {
+      fluidCaret.style.opacity = "0";
+      wordPill.style.opacity = "0";
+      return;
+    }
+
+    // Find closest known offset coordinate for caret
+    let x = offsetPositions.get(selStart);
+    if (x === undefined) {
+      let nearest = 0;
+      let bestDist = Infinity;
+      for (const [off, posX] of offsetPositions.entries()) {
+        const d = Math.abs(off - selStart);
+        if (d < bestDist) { bestDist = d; nearest = posX; }
+      }
+      x = nearest;
+    }
+
+    // Find enclosing stop span [prevStop, nextStop] for subtle active-word highlight pill
+    let spanStart = 0;
+    let spanEnd = textLen;
+    if (selEnd > selStart) {
+      spanStart = selStart;
+      spanEnd = selEnd;
+    } else if (sortedStopOffsets.length >= 2) {
+      let idx = 0;
+      while (idx + 1 < sortedStopOffsets.length && sortedStopOffsets[idx + 1] <= selStart) {
+        idx++;
+      }
+      if (selStart === textLen && idx > 0) idx--;
+      spanStart = sortedStopOffsets[idx];
+      spanEnd = sortedStopOffsets[Math.min(idx + 1, sortedStopOffsets.length - 1)];
+    }
+    const px = offsetPositions.get(spanStart) ?? x;
+    const pe = offsetPositions.get(spanEnd) ?? px;
+    const pw = Math.max(0, pe - px);
+
+    if (!animate || !hasCaretInit || prefersReducedMotion()) {
+      caretX.snap(x);
+      pillX.snap(px);
+      pillW.snap(pw);
+      hasCaretInit = true;
+    } else {
+      caretX.retarget(x, { damping: springOpts.damping ?? 1.0, response: springOpts.response ?? 0.24, velocity: springOpts.velocity });
+      pillX.retarget(px, { damping: 1.0, response: 0.28 });
+      pillW.retarget(pw, { damping: 1.0, response: 0.28 });
+    }
+    ensureFrameLoop();
+  }
+
+  function rebuildTrack(snapCaret = false) {
+    const text = editor.value;
+    const selStart = editor.selectionStart;
+    const selEnd = editor.selectionEnd;
+
+    trackContent.innerHTML = "";
+    offsetPositions = new Map();
+    sortedStopOffsets = [];
+
+    if (!text.length) {
+      const hint = document.createElement("span");
+      hint.className = "s-empty-hint";
+      hint.textContent = "文字を入力すると停止位置が表示されます";
+      trackContent.appendChild(hint);
+      hasCaretInit = false;
+      updateCaretTarget(false);
+      return;
+    }
+
+    const stopSet = new Set([0, text.length]);
+    const parts = [];
+    let pos = 0;
+    while (pos < text.length) {
+      const u = text.charCodeAt(pos);
+      if (isBreakUnit(u)) {
+        const len = (u === 13 && pos + 1 < text.length && text.charCodeAt(pos + 1) === 10) ? 2 : 1;
+        stopSet.add(pos);
+        stopSet.add(pos + len);
+        parts.push({ isBreak: true, text: len === 2 ? "CRLF" : "↵", offset: pos, len });
+        pos += len;
+      } else {
+        let end = pos;
+        while (end < text.length && !isBreakUnit(text.charCodeAt(end))) end++;
+        const line = text.slice(pos, end);
+        forEachStop(line, predictEnds(line), s => { stopSet.add(pos + s); return true; });
+        let cur = pos;
+        for (const g of splitGraphemes(line)) {
+          parts.push({ isBreak: false, text: g, offset: cur, len: g.length });
+          cur += g.length;
+        }
+        pos = end;
+      }
+    }
+
+    sortedStopOffsets = Array.from(stopSet).sort((a, b) => a - b);
+    const anchorEls = new Map();
+
+    const addAnchor = offset => {
+      const isBoundary = stopSet.has(offset);
+      const marker = document.createElement("span");
+      marker.className = isBoundary ? "s-stop-tick" : "s-stop-anchor";
+      marker.dataset.offset = String(offset);
+      trackContent.appendChild(marker);
+      anchorEls.set(offset, marker);
+    };
+
+    addAnchor(0);
+    for (const p of parts) {
+      const el = document.createElement("span");
+      const inSel = selEnd > selStart && p.offset >= selStart && p.offset + p.len <= selEnd;
+      el.className = "s-glyph" + (p.isBreak ? " is-break" : "") + (inSel ? " is-selected" : "");
+      el.textContent = p.text === " " ? "␣" : p.text;
+      trackContent.appendChild(el);
+      addAnchor(p.offset + p.len);
+    }
+
+    // Measure exact live X coordinates inside trackEl
+    const trackRect = trackEl.getBoundingClientRect();
+    for (const [off, el] of anchorEls.entries()) {
+      const r = el.getBoundingClientRect();
+      offsetPositions.set(off, r.left - trackRect.left + r.width * 0.5);
+    }
+    minTrackX = offsetPositions.get(0) ?? 0;
+    maxTrackX = offsetPositions.get(text.length) ?? minTrackX;
+
+    updateCaretTarget(!snapCaret);
+  }
+
+  function move(direction) {
+    const res = computeTarget(
+      editor.value, editor.selectionStart, editor.selectionEnd,
+      direction, chkJapaneseOnly.checked
+    );
+    if (res.pass) {
+      setStatus(res.reason, false);
+      return false;
+    }
+    editor.focus();
+    editor.setSelectionRange(res.target, res.target);
+    setStatus(res.reason, true);
+    updateCaretTarget(true, { damping: 1.0, response: 0.24 });
+    return true;
+  }
+
+  // === 4. Direct Manipulation Drag & Momentum Flick on the Word-Stop Track (§2, §5, §6, §9) ===
+  let pointerId = null;
+  let grabOffsetX = 0;
+  let rawDragX = 0;
+  let movedEnough = false;
+  let downClientX = 0;
+  let velocityHistory = [];
+
+  function xInTrack(clientX) {
+    return clientX - trackEl.getBoundingClientRect().left;
+  }
+
+  function nearestOffsetToX(x, stopsOnly) {
+    let bestOff = 0;
+    let bestDist = Infinity;
+    const candidates = stopsOnly && sortedStopOffsets.length ? sortedStopOffsets : Array.from(offsetPositions.keys());
+    for (const off of candidates) {
+      const ox = offsetPositions.get(off);
+      if (ox === undefined) continue;
+      const d = Math.abs(ox - x);
+      if (d < bestDist) { bestDist = d; bestOff = off; }
+    }
+    return bestOff;
+  }
+
+  trackViewport.addEventListener("pointerdown", e => {
+    if (offsetPositions.size === 0) return;
+    if (e.button !== 0) return;
+    pointerId = e.pointerId;
+    trackViewport.setPointerCapture(pointerId);
+    trackViewport.classList.add("dragging");
+    isDraggingCaret = true;
+    movedEnough = false;
+    downClientX = e.clientX;
+    const pointerTrackX = xInTrack(e.clientX);
+    // §2 Respect grab offset if grabbing near the live caret; otherwise anchor directly to pointer
+    grabOffsetX = Math.abs(pointerTrackX - caretX.value) <= 18 ? (pointerTrackX - caretX.value) : 0;
+    rawDragX = pointerTrackX - grabOffsetX;
+    caretX.snap(Math.max(minTrackX, Math.min(maxTrackX, rawDragX)));
+    velocityHistory = [{ x: rawDragX, t: performance.now() }];
+    ensureFrameLoop();
+  });
+
+  trackViewport.addEventListener("pointermove", e => {
+    if (!isDraggingCaret || e.pointerId !== pointerId) return;
+    if (Math.abs(e.clientX - downClientX) > 4) movedEnough = true;
+    const pointerTrackX = xInTrack(e.clientX);
+    rawDragX = pointerTrackX - grabOffsetX;
+    const span = Math.max(120, maxTrackX - minTrackX);
+    // §9 Rubber-banding past start/end boundaries
+    let displayX = rawDragX;
+    if (rawDragX < minTrackX) {
+      displayX = minTrackX - rubberband(minTrackX - rawDragX, span, 0.55);
+    } else if (rawDragX > maxTrackX) {
+      displayX = maxTrackX + rubberband(rawDragX - maxTrackX, span, 0.55);
+    }
+    caretX.value = displayX;
+    caretX.target = displayX;
+    const now = performance.now();
+    velocityHistory.push({ x: displayX, t: now });
+    while (velocityHistory.length > 5 && now - velocityHistory[0].t > 90) {
+      velocityHistory.shift();
+    }
+    // Live continuous feedback while scrubbing (§1)
+    const previewOff = nearestOffsetToX(displayX, true);
+    posLabel.textContent = `位置 ${previewOff} / ${editor.value.length}`;
+    ensureFrameLoop();
+  });
+
+  function finishDrag(e) {
+    if (!isDraggingCaret || e.pointerId !== pointerId) return;
+    isDraggingCaret = false;
+    trackViewport.classList.remove("dragging");
+    try { trackViewport.releasePointerCapture(pointerId); } catch {}
+    pointerId = null;
+
+    // Compute release velocity (px/s) from recent pointer history
+    let releaseVelocity = 0;
+    if (movedEnough && velocityHistory.length >= 2) {
+      const first = velocityHistory[0];
+      const last = velocityHistory[velocityHistory.length - 1];
+      const dtSec = (last.t - first.t) / 1000;
+      if (dtSec > 0.005) releaseVelocity = (last.x - first.x) / dtSec;
+    }
+
+    // §6 Momentum projection -> snap to nearest word stop in projected direction
+    const projectedX = movedEnough
+      ? caretX.value + project(releaseVelocity, 0.996)
+      : xInTrack(e.clientX);
+    const targetOffset = nearestOffsetToX(projectedX, true);
+    const hadMomentum = movedEnough && Math.abs(releaseVelocity) > 180;
+
+    editor.focus();
+    editor.setSelectionRange(targetOffset, targetOffset);
+    setStatus(`位置 ${targetOffset}`, true);
+    // §4 Add subtle bounce (damping 0.82) ONLY when gesture carried real momentum; otherwise 1.0
+    updateCaretTarget(true, {
+      damping: hadMomentum ? 0.82 : 1.0,
+      response: hadMomentum ? 0.30 : 0.24,
+      velocity: releaseVelocity,
+    });
+  }
+
+  trackViewport.addEventListener("pointerup", finishDrag);
+  trackViewport.addEventListener("pointercancel", finishDrag);
+
+  // Keyboard & Editor listeners
+  editor.addEventListener("keydown", e => {
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || !e.altKey || e.shiftKey || e.metaKey || e.ctrlKey) {
+      return;
+    }
+    if (move(e.key === "ArrowLeft" ? "left" : "right")) {
+      e.preventDefault();
+    }
+  });
+
+  editor.addEventListener("input", () => {
+    chipButtons.forEach(c => {
+      c.classList.remove("active");
+      c.setAttribute("aria-selected", "false");
+    });
+    moveSampleIndicator(null);
+    undoBuffer = null;
+    btnUndoClear.classList.add("hidden");
+    rebuildTrack(true);
+  });
+
+  ["click", "keyup", "select"].forEach(ev => {
+    editor.addEventListener(ev, () => {
+      if (editor.selectionStart !== editor.selectionEnd) {
+        rebuildTrack(false);
+      } else {
+        updateCaretTarget(true);
+      }
+    });
+  });
+
+  document.getElementById("btnLeft").addEventListener("click", () => move("left"));
+  document.getElementById("btnRight").addEventListener("click", () => move("right"));
+  document.getElementById("btnStart").addEventListener("click", () => {
+    editor.focus();
+    editor.setSelectionRange(0, 0);
+    setStatus("先頭へ移動", true);
+    updateCaretTarget(true);
+  });
+  document.getElementById("btnClear").addEventListener("click", () => {
+    if (editor.value.length > 0) {
+      undoBuffer = editor.value;
+      btnUndoClear.classList.remove("hidden");
+    }
+    chipButtons.forEach(c => {
+      c.classList.remove("active");
+      c.setAttribute("aria-selected", "false");
+    });
+    moveSampleIndicator(null);
+    editor.value = "";
+    editor.focus();
+    setStatus("クリア", false);
+    rebuildTrack(true);
+  });
+  btnUndoClear.addEventListener("click", () => {
+    if (undoBuffer === null) return;
+    editor.value = undoBuffer;
+    undoBuffer = null;
+    btnUndoClear.classList.add("hidden");
+    editor.focus();
+    editor.setSelectionRange(0, 0);
+    setStatus("元に戻しました", true);
+    rebuildTrack(true);
+  });
+
+  window.addEventListener("resize", () => {
+    if (activeChip) moveSampleIndicator(activeChip, true);
+    rebuildTrack(true);
+  });
+
+  // Initial layout
+  editor.setSelectionRange(2, 2);
+  requestAnimationFrame(() => {
+    moveSampleIndicator(chipButtons[0], true);
+    rebuildTrack(true);
+  });
+})();
+</script>
+</body>
+</html>
