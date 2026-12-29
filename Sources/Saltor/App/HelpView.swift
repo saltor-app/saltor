@@ -1,10 +1,11 @@
+import Navigation
 import SwiftUI
 
 struct HelpView: View {
     let authorize: () -> Void
     @State private var sample = "私は東京都に住んでいます。"
-    @AppStorage("control") private var control = false
-    private var shortcut: String { control ? "⌃⌥" : "⌥" }
+    @AppStorage("shortcutModifiers") private var modifiers = 0
+    private var shortcut: String { ArrowShortcut(stored: modifiers).symbols }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

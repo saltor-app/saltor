@@ -6,3 +6,11 @@
 #define IDC_HINT 106
 #define IDC_STATUS 107
 #define IDC_LOGO 108
+#define IDD_SHORTCUT 109
+#define IDC_CTRL 110
+#define IDC_ALT 111
+#define IDC_SHIFT 112
+#define IDC_WIN 113
+#define IDC_PREVIEW 114
+#define IDC_WARNING 115
+#define IDC_DEFAULTS 116

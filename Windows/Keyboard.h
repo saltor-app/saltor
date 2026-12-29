@@ -23,6 +23,7 @@ class Keyboard {
     Request activeRequest{};
     Status result = Status::ready;
     std::atomic<Settings> settings{Settings{}};
+    std::atomic<HWND> editor{nullptr};
     Press arrows[2];
 
     void runWorker(std::promise<bool> started);
@@ -32,6 +33,8 @@ class Keyboard {
     static LRESULT CALLBACK hook(int code, WPARAM w, LPARAM l);
 
 public:
+    static constexpr UINT shortcutCaptured = WM_APP + 2;
+    void setEditor(HWND window) { editor.store(window); }
     std::atomic<Status> status{Status::ready};
     bool start(Settings initial);
     void update(Settings value) { settings.store(value, std::memory_order_relaxed); }
