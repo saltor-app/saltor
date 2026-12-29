@@ -1,67 +1,104 @@
-# Saltor
+<p align="center">
+  <img src="Resources/AppIcon.png" alt="" width="96" height="96">
+</p>
+<h1 align="center">Saltor</h1>
+<p align="center">
+  <strong>直したい言葉へ、すぐに。</strong><br>
+  Macで日本語を確定したあと、<kbd>⌥ Option</kbd> + <kbd>←</kbd> で単語ごとに戻れます。
+</p>
+<p align="center">
+  <a href="https://saltor-app.github.io/saltor/"><strong>デモサイトを開く</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://saltor-app.github.io/saltor/#demo">ブラウザで試す</a>
+  &nbsp; · &nbsp;
+  <a href="#macの初期設定">Macの初期設定</a>
+</p>
 
-macOSのメニューバーに常駐し、確定済みの日本語を **Option＋← / →** で前後の短単位まで移動するユーティリティです。アプリ名による切り替えはありません。
+「明日は講演でピクニックです。」と一括変換してしまったら、Optionを押しながら **← を4回** 押してください。文末から9文字分戻って「講演」を「公園」に打ち直せます。
+
+https://github.com/user-attachments/assets/fc1b560a-bd22-4bac-be9f-ca4c257f321b
+
+[効果音付きの動画を開く（MP4・13秒）](https://saltor-app.github.io/saltor/saltor-demo.mp4) · [スマートフォン向けの縦動画](https://saltor-app.github.io/saltor/saltor-demo-mobile.mp4)
+
+## ブラウザで試す
+
+1. [入力デモ](https://saltor-app.github.io/saltor/#demo)を開き、「動画の例文」を選びます。
+2. 「← 前の単語」を4回押すと、「。」「です」「ピクニック」「で」の順に戻ります。
+3. 「講演」の2文字を削除し、「公園」と入力します。
 
 ```text
-開始       私は│東京都に住んでいます。
-⌥ →       私は東京│都に住んでいます。
-⌥ →       私は東京都│に住んでいます。
-⌥ ←       私は東京│都に住んでいます。
+変換後     明日は講演でピクニックです。│
+⌥ ← × 4    明日は講演│でピクニックです。
+修正後     明日は公園│でピクニックです。
 ```
 
-初版のソースです。Linuxで分割・移動計算と疑似入力欄の試験を実施しました。macOSのビルド、署名、実際の入力欄での動作は未確認です。
+`│` はカーソルの位置です。Saltorが動かすのはカーソルだけで、言葉の修正は自分で行います。ブラウザ版はインストール不要で、デモサイトの入力欄だけで動きます。ブラウザとMac版では単語の区切りが異なる場合があります。
 
-## インストール（Homebrew）
+## Macの初期設定
 
-macOS 14（Sonoma）以降の Apple Silicon Mac では Homebrew Cask から導入できます。リリース版はアドホック署名（公証なし）のため、`--no-quarantine` を付けてインストールしてください。
+SaltorはmacOS 14（Sonoma）以降のメニューバーアプリです。現在は開発中で、[配布版](https://github.com/saltor-app/saltor/releases)とHomebrewでのインストールは準備中です。以下は `Saltor.app` をビルドできた場合の手順です。
+
+1. **起動する**　`Saltor.app` を「アプリケーション」フォルダに移して開きます。
+2. **権限を許可する**　メニューバーの「語!」から「アクセシビリティ設定を開く…」を選びます。「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で **Saltor** をオンにします。表示が変わらなければアプリを再起動します。
+3. **移動を試す**　「語」→「動作確認と使い方…」を開き、英数入力に切り替えます。例文の「東京」の直後にカーソルを置き、<kbd>⌥</kbd> + <kbd>←</kbd> で「東京」の直前まで戻れるか確認します。
+4. **必要に応じて自動起動する**　「語」→「ログイン時に起動」をオンにします。
+
+| やりたいこと | 操作 |
+| --- | --- |
+| 前の単語に戻る | <kbd>⌥</kbd> + <kbd>←</kbd> |
+| 次の単語に進む | <kbd>⌥</kbd> + <kbd>→</kbd> |
+| macOS標準のOption操作を残す | 「語」→「⌃⌥ ← →」に変更。VoiceOver利用時は標準設定のままにします |
+| 一時停止・再開 | 「語」→「一時停止」または「語Ⅱ」→「再開」 |
+
+### うまく戻れないとき
+
+- まず変換を確定します。日本語入力中に変換状態を判定できない場合は、英数入力に切り替えて試してください。「語」メニューに直近の処理結果が表示されます。
+- 初期設定では日本語を含む行だけが対象です。漢字だけの行も含みます。「日本語を含む行のみ」をオフにすると他の行でも有効になります。
+- パスワード欄、複数選択、長すぎる行、カーソル位置の読み書きに対応しない入力欄などでは、Saltorの移動は働きません。アプリ側のショートカットが動くことがあります。
+- 単一の選択範囲があるときは移動方向の端にカーソルを置きます。Shiftを使う範囲選択や削除操作は変更しません。
+- 再ビルドで署名が変わった場合は、アクセシビリティの許可を設定し直してください。
+
+### プライバシーと削除
+
+Mac版はカーソル移動に必要なテキストをMac内で処理します。入力文を保存・送信せず、クリップボードや疑似キー送信も使いません。
+
+削除するときは「ログイン時に起動」をオフにし、「Saltorを終了」を選びます。アクセシビリティの許可を取り消し、アプリを削除してください。
+
+## 開発
+
+### ソースからビルド
+
+> macOSでのビルドと実際の入力欄での動作は検証中です。[macOSビルドの実行結果](https://github.com/saltor-app/saltor/actions/workflows/mac.yml)もご確認ください。
+
+macOS 14以降、Xcode 15相当のSwift 5.9以降、[Rust](https://www.rust-lang.org/tools/install) 1.88以降（Cargoを含む）、makeが必要です。XcodeまたはCommand Line Tools（`xcode-select --install`）を用意してください。初回の依存関係の取得にはネットワークを使います。日本語の分割モデルは同梱しています。
 
 ```sh
-brew install --cask --no-quarantine saltor-app/tap/saltor
-```
-
-更新・アンインストール:
-
-```sh
-brew upgrade --cask saltor-app/tap/saltor
-brew uninstall --cask saltor
-```
-
-> `saltor-app/homebrew-tap` リポジトリに `Casks/saltor.rb` を配置して配布する構成です（単体リポジトリから直接試す場合は `brew tap saltor-app/saltor https://github.com/saltor-app/saltor.git` でも導入できます）。リリース作成時は `v0.1.0` などのタグを push すると GitHub Actions（`.github/workflows/release.yml`）が自動で `Saltor.app.zip` と `SHA256SUMS.txt` を GitHub Releases へ公開します。SHA-256 を `Casks/saltor.rb` に固定する場合は `bash Scripts/update-cask.sh <version> <sha256>` を実行してください。
-
-## ソースからビルド
-
-macOS 14以降、Xcode 15以降相当のSwift 5.9以上、Rust 1.88以降（Cargoを含む）、makeが必要です。初回の依存取得にはネットワークを使います。モデルは同梱しています。
-
-1. XcodeかCommand Line Toolsを用意します。未導入の場合は `xcode-select --install` でインストールできます。
-2. `cargo --version` が使えない場合は [Rust公式の手順](https://www.rust-lang.org/tools/install) で導入します。Homebrew利用者は `brew install rust` も使えます。
-3. ZIPを展開し、ターミナルでMakefileのあるSaltorフォルダに移動します。
-
-```sh
+git clone https://github.com/saltor-app/saltor.git
+cd saltor
 make test
 make app
 open dist
 ```
 
-distの **Saltor.app** をアプリケーションフォルダに移してから開きます。ローカル開発用のアドホック署名です。配布用の公証はしていません。署名IDを指定するときは `make app SIGN_IDENTITY="署名ID"` を使います。ビルドは実行したMacのCPU向けです。
+`dist/Saltor.app` はビルドしたMacのCPU向けです。既定ではローカル開発用のアドホック署名を使い、公証は行いません。署名IDは `make app SIGN_IDENTITY="署名ID"` で指定できます。
 
-## 最初の確認
+SwiftPM単体でのテストは先に `make library` でRustの静的ライブラリを作ります。Linuxでは `make test` で共通部分を検証できます。アクセシビリティと日本語入力の確認にはMacが必要です。
 
-1. システム設定の「プライバシーとセキュリティ」→「アクセシビリティ」でSaltorを許可します。表示が変わらなければ再起動します。
-2. メニューバーの「語」→「動作確認と使い方…」を開き、例文の「東」の直前をクリックします。最初は英数の直接入力に切り替えてください。
-3. ⌥ → で「東京」の直後、⌥ ← で「東京」の直前に戻るか確認します。「語」を開くと直近の処理結果が表示されます。
-4. 標準のOption移動を残したい場合は「⌃⌥ ← →」に変更できます。VoiceOverとは競合します。Shift付きの操作と削除は変更しません。
+### デモサイトの更新
 
-## 動作範囲
+[Demo/index.html](Demo/index.html) をブラウザで開くとローカルで確認できます。横長・縦長のMP4と、それぞれのWebPポスターは同じフォルダに置きます。
 
-- 日本語を含む論理行だけが既定の対象です。漢字だけの行も対象になります。「日本語を含む行のみ」を外すと他の行にも同じ処理を適用します。単一選択は指定方向の端まで畳みます。
-- 未確定の文字がある場合や、日本語IMEで変換状態を取得できない場合は標準のキー操作に委ねます。英数の直接入力に切り替えると確定済みの日本語で利用できる場合があります。
-- 入力欄でAXの範囲取得や直接設定ができない場合、保護入力、複数選択、長すぎる行、時間超過などでは独自移動を見送ります。アプリ本来のショートカットが動くことがあります。操作途中にフォーカスが変わった場合や、書き込み後の結果が不明な場合はキーを再送しません。疑似キー送信は行いません。
-- 入力文を保存・送信しません。クリップボードは使用しません。メニューに表示するのは直近の状態だけです。ログイン時の起動は任意です。
-- 再ビルドで署名が変わると、権限の再設定が必要になる場合があります。削除するときはログイン時の起動をオフにし、終了後に権限とアプリを削除します。
+`main` にある `Demo/` または [Pagesワークフロー](.github/workflows/pages.yml) を更新すると、GitHub Actionsが `Demo/` の中身だけを[デモサイト](https://saltor-app.github.io/saltor/)に公開します。動画を差し替えたら、README上部のGitHub添付動画も更新してください。
 
-## 開発
+<details>
+<summary>配布を準備する方へ</summary>
+
+[リリース用ワークフロー](.github/workflows/release.yml)は `v0.1.0` などのタグをプッシュすると実行され、ビルドに成功すると `Saltor.app.zip` と `SHA256SUMS.txt` をGitHub Releasesに公開します。
+
+Homebrew用の [Cask](Casks/saltor.rb) はApple Silicon向けです。リリース後に `bash Scripts/update-cask.sh <version> <sha256>` でバージョンとSHA-256を固定し、配布用の `saltor-app/homebrew-tap` に配置する想定です。
+
+</details>
 
 - [実装の構成と判断](Docs/Architecture.md)
 - [Macでの受入試験](Docs/Mac-checklist.md)
-
-SwiftPM単体でテストするときは、先に `make library` でRustの静的ライブラリを作ります。Linuxでも `make test` で共通部分を検証できます。リポジトリのルートにこのフォルダの内容を配置すると、同梱のGitHub ActionsがmacOSでテスト、ビルドと署名検証を行います。アクセシビリティとIMEの確認には対話可能なMacが必要です。
+- [サードパーティのライセンス](Resources/ThirdPartyNotices.txt)
