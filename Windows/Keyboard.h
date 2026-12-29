@@ -10,20 +10,18 @@ namespace saltor {
 // UI Automation calls may wait on another application's message loop. Keep
 // them off both our UI thread and the low-level hook, with one request in flight.
 class Keyboard {
-    struct Job {
-        Request request;
-        std::promise<Status> reply;
-        Job(Direction d, bool japaneseOnly, bool repeat)
-            : request{Focus::current(), d, japaneseOnly, repeat, Clock::now() + std::chrono::milliseconds(55)} {}
-    };
+    static constexpr auto timeout = std::chrono::milliseconds(55);
     std::thread worker, listener;
-    DWORD listenerId = 0;
+    std::atomic<DWORD> listenerId{0};
     std::mutex mutex;
-    std::condition_variable wake;
+    std::condition_variable wake, done;
     bool stopping = false;
     bool busy = false;
+    bool hasJob = false;
+    bool hasResult = false;
     unsigned released = 0;
-    std::shared_ptr<Job> pending;
+    Request activeRequest{};
+    Status result = Status::ready;
     std::atomic<Settings> settings{Settings{}};
     Press arrows[2];
 
@@ -36,7 +34,7 @@ class Keyboard {
 public:
     std::atomic<Status> status{Status::ready};
     bool start(Settings initial);
-    void update(Settings value) { settings = value; }
+    void update(Settings value) { settings.store(value, std::memory_order_relaxed); }
     ~Keyboard();
 };
 }

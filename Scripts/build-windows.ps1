@@ -25,9 +25,12 @@ function New-WindowsInstaller {
     if ((Get-FileHash -LiteralPath $archive).Hash -ne 'e0f1f6003babb38772e5791b0f41705dd324c74dced9da5f6e67d20a411867d8') {
         throw "Unexpected WiX SDK checksum. Check the cached archive at $archive"
     }
-    $tools = New-Item -ItemType Directory -Force "$build\$sdk"
-    Invoke-BuildTool tar.exe @('-xf', $archive, '-C', $tools.FullName, 'tools/net472')
-    $wix = Join-Path $tools.FullName 'tools\net472\x64\wix.exe'
+    $tools = Join-Path $build $sdk
+    $wix = Join-Path $tools 'tools\net472\x64\wix.exe'
+    if (!(Test-Path -LiteralPath $wix)) {
+        New-Item -ItemType Directory -Force $tools | Out-Null
+        Invoke-BuildTool tar.exe @('-xf', $archive, '-C', $tools, 'tools/net472')
+    }
     $version = (Get-Item "$build\Saltor.exe").VersionInfo.ProductVersion
     Invoke-BuildTool $wix @('build', '-nologo', '-arch', 'x64', '-d', "Version=$version", '-b', "$root\Resources",
         '-pdbtype', 'none', '-o', 'Saltor.msi', "$root\Windows\Saltor.wxs")
@@ -67,20 +70,30 @@ function Write-AppIcon {
         $writer.Write([uint16]$sizes.Count)
         $offset = 6 + 16 * $sizes.Count
         $pngs = foreach ($size in $sizes) {
-            $bitmap = [Drawing.Bitmap]::new($image, $size, $size)
+            $bitmap = [Drawing.Bitmap]::new($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            $graphics = [Drawing.Graphics]::FromImage($bitmap)
             $stream = [IO.MemoryStream]::new()
-            $bitmap.Save($stream, [Drawing.Imaging.ImageFormat]::Png)
-            $writer.Write([byte]($size % 256))
-            $writer.Write([byte]($size % 256))
-            $writer.Write([uint16]0)
-            $writer.Write([uint16]1)
-            $writer.Write([uint16]32)
-            $writer.Write([uint32]$stream.Length)
-            $writer.Write([uint32]$offset)
-            $offset += $stream.Length
-            ,$stream.ToArray()
-            $stream.Dispose()
-            $bitmap.Dispose()
+            try {
+                $graphics.CompositingQuality = [Drawing.Drawing2D.CompositingQuality]::HighQuality
+                $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+                $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::HighQuality
+                $graphics.DrawImage($image, 0, 0, $size, $size)
+                $bitmap.Save($stream, [Drawing.Imaging.ImageFormat]::Png)
+                $writer.Write([byte]($size % 256))
+                $writer.Write([byte]($size % 256))
+                $writer.Write([uint16]0)
+                $writer.Write([uint16]1)
+                $writer.Write([uint16]32)
+                $writer.Write([uint32]$stream.Length)
+                $writer.Write([uint32]$offset)
+                $offset += $stream.Length
+                ,$stream.ToArray()
+            } finally {
+                $stream.Dispose()
+                $graphics.Dispose()
+                $bitmap.Dispose()
+            }
         }
         foreach ($png in $pngs) { $writer.Write([byte[]]$png) }
     } finally {
@@ -105,7 +118,7 @@ try {
     $cargo = '--locked', '--manifest-path', "$root\Segmenter\Cargo.toml", '--target', $target, '--target-dir', "$root\Segmenter\target"
     if ($Test) { Invoke-BuildTool cargo (@('test') + $cargo) }
     Invoke-BuildTool cargo (@('build', '--release') + $cargo)
-    $options = @('/nologo', '/std:c++20', '/utf-8', '/permissive-', '/EHsc', '/MT', '/O2', '/W4',
+    $options = @('/nologo', '/std:c++20', '/utf-8', '/permissive-', '/EHsc', '/MT', '/O2', '/Gy', '/Gw', '/W4',
         '/DUNICODE', '/D_UNICODE', '/DNOMINMAX', '/D_WIN32_WINNT=0x0A00', '/I.',
         "/I$root\Sources\CSegmenter\include", "/I$root\Windows")
     $libs = @("$root\Segmenter\target\$target\release\saltor_segmenter.lib",
@@ -123,7 +136,7 @@ try {
     Invoke-BuildTool rc @('/nologo', '/c65001', '/i.', '/foSaltor.res', "$root\Windows\Saltor.rc")
     Invoke-BuildTool cl ($options + @("$root\Windows\App.cpp", "$root\Windows\Focus.cpp", "$root\Windows\Keyboard.cpp",
         'Saltor.res', '/Fe:Saltor.exe') + $libs +
-        @('/link', '/SUBSYSTEM:WINDOWS', '/MANIFEST:EMBED', "/MANIFESTINPUT:$root\Windows\Saltor.manifest"))
+        @('/link', '/SUBSYSTEM:WINDOWS', '/OPT:REF', '/OPT:ICF', '/MANIFEST:EMBED', "/MANIFESTINPUT:$root\Windows\Saltor.manifest"))
     $files = @("$build\Saltor.exe") + (Get-ChildItem "$root\Resources\*.txt").FullName
     Copy-Item -LiteralPath $files -Destination $dist -Force
     Compress-Archive -LiteralPath $files -DestinationPath "$dist.zip" -Force

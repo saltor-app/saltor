@@ -2,8 +2,9 @@
 #include <imm.h>
 
 namespace saltor {
-HRESULT Focus::element(IUIAutomation* automation, IUIAutomationElement** result) const {
-    return automation->GetFocusedElement(result);
+HRESULT Focus::element(IUIAutomation* automation, IUIAutomationCacheRequest* cache,
+                       IUIAutomationElement** result) const {
+    return automation->GetFocusedElementBuildCache(cache, result);
 }
 
 Focus Focus::current() {
@@ -27,7 +28,7 @@ std::optional<bool> Focus::imeOpen() const {
     // An input context belongs to the editor's thread. Ask its default IME window.
     constexpr WPARAM getOpenStatus = 0x0005; // IMC_GETOPENSTATUS
     HWND ime = ImmGetDefaultIMEWnd(field);
-    DWORD_PTR open;
+    DWORD_PTR open = 0;
     if (!ime || !SendMessageTimeoutW(ime, WM_IME_CONTROL, getOpenStatus, 0,
         SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT, 8, &open)) return {};
     return open != 0;

@@ -57,14 +57,25 @@ void navigation() {
     CHECK(!nav.target({L"🐈abc", 0}, right, true));
     CHECK(nav.target({L"𠀋abc", 0}, right, true) == 2);
     CHECK(!nav.target({L"私🧑‍💻は", 3}, left, true));
+    CHECK(!nav.target({L"私🧑‍💻は", 3, true}, left, true));
+    CHECK(nav.target({L"私🧑‍💻は", 1, true}, left, true) == 1);
+    CHECK(nav.target({L"私🧑‍💻は", 6, true}, right, true) == 6);
+    std::wstring brokenSurrogate{L'私', static_cast<wchar_t>(0xD83D), L'は'};
+    CHECK(!nav.target({brokenSurrogate, 0, true}, right, true));
     CHECK(!nav.target({L"私\r\n猫", 2}, right, true));
     CHECK(nav.target({L"a\n\n猫", 2}, right, true) == 3);
     CHECK(!nav.target({L"a\n\n猫", 2}, left, true));
     CHECK(!nav.target({L"猫", 0, false, false, true}, right, true));
     CHECK(!nav.target({std::wstring(2049, L'猫'), 0}, right, true));
+    stops(L"猫", {0, 1});
+    stops(L"🐈", {0, 2});
+    stops(L"1.", {0, 1, 2});
+    stops(L".2", {0, 1, 2});
+    stops(L"1.2", {0, 3});
     stops(L"1.2.3", {0, 5});
     stops(L"1..2", {0, 1, 2, 3, 4});
     stops(L"Ａ１２．５　　猫", {0, 5, 7, 8});
+    stops(L"𠀋は猫", {0, 2, 3, 4});
     constexpr Text demo = L"明日は講演でピクニックです。";
     int pos = static_cast<int>(demo.size());
     for (int expected : {13, 11, 6, 5}) {
@@ -74,6 +85,7 @@ void navigation() {
 }
 
 void routing() {
+    static_assert(std::atomic<Settings>::is_always_lock_free);
     Settings s;
     CHECK(s.matches(true, false, false, false));
     CHECK(!s.matches(true, false, true, false));
@@ -99,7 +111,20 @@ void routing() {
     CHECK(key.down(false, move));
     CHECK(key.up());
     CHECK(count == 2);
-    CHECK(key.down(true, [](bool) { return Status::uncertain; }));
+    int matchCalls = 0;
+    auto lazyMatch = [&](bool value) {
+        return [&matchCalls, value] {
+            ++matchCalls;
+            return value;
+        };
+    };
+    CHECK(!key.down(lazyMatch(false), move));
+    CHECK(!key.down(lazyMatch(true), move));
+    CHECK(matchCalls == 1);
+    CHECK(!key.up());
+    CHECK(key.down(lazyMatch(true), [](bool) { return Status::uncertain; }));
+    CHECK(key.down(lazyMatch(true), [](bool) { return Status::moved; }));
+    CHECK(matchCalls == 2);
     CHECK(key.up());
     Request cancelled{{}, left, true, false, Clock::time_point::max()};
     CHECK(cancelled.cancel() && !cancelled.commit());
@@ -136,6 +161,8 @@ void native(const wchar_t* name, int newline) {
         return fields.move(r);
     };
     auto at = [&](int p) { return SendMessageW(hwnd, EM_GETSEL, 0, 0) == MAKELONG(p, p); };
+    SendMessageW(hwnd, EM_SETSEL, 0, 0);
+    CHECK(move(left) == Status::moved && at(0));
     SendMessageW(hwnd, EM_SETSEL, 2, 2);
     CHECK(move(right) == Status::moved && at(4));
     CHECK(move(right, true) == Status::moved && at(5));
@@ -183,18 +210,31 @@ void native(const wchar_t* name, int newline) {
 // lookup and the IME state are substituted; the user's apps never get focus.
 void automation(HDESK desktop) {
     HWND parent = CreateWindowW(L"STATIC", nullptr, WS_POPUP, 0, 0, 480, 200, nullptr, nullptr, nullptr, nullptr);
-    auto text = L"私は東京都に住んでいます。\r\n" + std::wstring(5000, L'猫');
+    // Build a long document (>4096 chars) covering short lines, a >256-char line
+    // requiring progressive expansion, emojis, and an overlong >2048-char line.
+    const std::wstring head = L"私は東京都に住んでいます。";
+    const std::wstring midPrefix(400, L'a');
+    const std::wstring midLine = midPrefix + L"私🐈東京";
+    const std::wstring tail(4500, L'猫');
+    const std::wstring text = head + L"\r\n\r\n" + midLine + L"\r\n" + tail;
     HWND edit = CreateWindowW(L"RICHEDIT50W", text.c_str(), WS_CHILD | WS_VISIBLE | ES_MULTILINE,
         0, 0, 480, 200, parent, nullptr, nullptr, nullptr);
     CHECK(parent && edit);
     SetFocus(edit);
     SendMessageW(edit, EM_SETSEL, 2, 2);
     fakeFocus = {parent, edit, GetCurrentThreadId(), GetCurrentProcessId()};
+    // RichEdit internal offsets use 1 char per paragraph break.
+    const int emptyLinePos = static_cast<int>(head.size()) + 1;
+    const int midLineStart = emptyLinePos + 1;
+    const int midEmojiPos = midLineStart + 401; // after 400 'a' + '私'
+    const int tailStart = midLineStart + static_cast<int>(midLine.size()) + 1;
+
     std::thread worker([=] {
         CHECK(SetThreadDesktop(desktop));
         CHECK(SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)));
         {
             Fields fields;
+            CHECK(bool(fields));
             auto move = [&](Direction d, bool repeat, int expected) {
                 Request r{fakeFocus, d, true, repeat, Clock::time_point::max()};
                 CHECK(fields.move(r) == Status::moved);
@@ -203,8 +243,25 @@ void automation(HDESK desktop) {
             move(right, false, 4);
             move(right, true, 5);
             move(left, false, 4);
+            SendMessageW(edit, EM_SETSEL, 0, 0);
+            move(left, false, 0);
             SendMessageW(edit, EM_SETSEL, 2, 5);
             move(left, false, 2);
+            // Empty line adjacent to Japanese lines.
+            SendMessageW(edit, EM_SETSEL, emptyLinePos, emptyLinePos);
+            move(left, false, static_cast<int>(head.size()));
+            SendMessageW(edit, EM_SETSEL, emptyLinePos, emptyLinePos);
+            move(right, false, midLineStart);
+            // Line >256 chars requiring progressive expansion + surrogate pair emoji.
+            SendMessageW(edit, EM_SETSEL, midEmojiPos, midEmojiPos);
+            move(right, false, midEmojiPos + 2);
+            move(right, true, midEmojiPos + 4);
+            move(left, false, midEmojiPos + 2);
+            move(left, true, midEmojiPos);
+            // Overlong line (>2048 chars) should be skipped.
+            SendMessageW(edit, EM_SETSEL, tailStart, tailStart);
+            Request overlong{fakeFocus, right, true, false, Clock::time_point::max()};
+            CHECK(fields.move(overlong) == Status::skipped);
         }
         CoUninitialize();
         PostMessageW(parent, WM_APP, 0, 0);
@@ -218,8 +275,9 @@ void automation(HDESK desktop) {
 
 Focus Focus::current() { return fakeFocus; }
 std::optional<bool> Focus::imeOpen() const { return ime; }
-HRESULT Focus::element(IUIAutomation* automation, IUIAutomationElement** result) const {
-    return automation->ElementFromHandle(field, result);
+HRESULT Focus::element(IUIAutomation* automation, IUIAutomationCacheRequest* cache,
+                       IUIAutomationElement** result) const {
+    return automation->ElementFromHandleBuildCache(field, cache, result);
 }
 
 int main() {

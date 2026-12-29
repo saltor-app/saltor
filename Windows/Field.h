@@ -6,6 +6,7 @@
 #include <wrl/client.h>
 #include <atomic>
 #include <chrono>
+#include <string>
 
 namespace saltor {
 using Clock = std::chrono::steady_clock;
@@ -15,7 +16,8 @@ struct Focus {
     DWORD thread = 0, pid = 0;
     static Focus current();
     std::optional<bool> imeOpen() const;
-    HRESULT element(IUIAutomation* automation, IUIAutomationElement** result) const;
+    HRESULT element(IUIAutomation* automation, IUIAutomationCacheRequest* cache,
+                    IUIAutomationElement** result) const;
     bool operator==(const Focus&) const = default;
 };
 
@@ -31,7 +33,9 @@ struct Request {
     enum class Phase { pending, writing, cancelled };
     std::atomic<Phase> phase{Phase::pending};
 
-    bool expired() const { return phase != Phase::pending || Clock::now() >= deadline; }
+    bool expired() const {
+        return phase.load(std::memory_order_acquire) != Phase::pending || Clock::now() >= deadline;
+    }
     bool commit();
     bool cancel();
 };
@@ -39,6 +43,8 @@ struct Request {
 class Fields {
     Navigator navigator;
     Microsoft::WRL::ComPtr<IUIAutomation> automation;
+    Microsoft::WRL::ComPtr<IUIAutomationCacheRequest> cacheRequest;
+    std::wstring nativeScratch, nativeVerify;
     struct Previous {
         Focus focus;
         int nativePosition = -1;
@@ -51,7 +57,7 @@ class Fields {
     Status moveAutomation(Request&, Previous&, bool imeOpen);
 public:
     Fields();
-    explicit operator bool() const { return navigator && automation; }
+    explicit operator bool() const { return navigator && automation && cacheRequest; }
     Status move(Request&);
     void release(Direction d) { previous[static_cast<int>(d)] = {}; }
 };

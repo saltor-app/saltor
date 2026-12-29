@@ -2,17 +2,60 @@
 #include <windows.h>
 #define UCHAR_TYPE wchar_t
 #include <icu.h>
-#include <string>
-#include <vector>
 
 namespace saltor {
 namespace {
 using Text = std::wstring_view;
-constexpr Text breaks = L"\r\n\u2028\u2029";
 
-bool japanese(Text text) {
+enum class Kind { digit, latin, dot, space, isolated, other };
+
+bool isValidUtf16(Text text) noexcept {
+    for (size_t i = 0, n = text.size(); i < n; ++i) {
+        const wchar_t c = text[i];
+        if (c >= 0xD800 && c <= 0xDBFF) {
+            if (++i >= n || text[i] < 0xDC00 || text[i] > 0xDFFF) return false;
+        } else if (c >= 0xDC00 && c <= 0xDFFF) {
+            return false;
+        }
+    }
+    return true;
+}
+
+Kind kind(Text cluster) noexcept {
+    if (cluster.size() == 1) {
+        const wchar_t c = cluster[0];
+        if ((c >= 0x3041 && c <= 0x3096) || (c >= 0x30A1 && c <= 0x30FA)
+            || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF)
+            || c == 0x30FC || c == 0x3005) return Kind::other;
+        if ((c >= L'0' && c <= L'9') || (c >= L'０' && c <= L'９')) return Kind::digit;
+        if ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z')
+            || (c >= L'ａ' && c <= L'ｚ') || (c >= L'Ａ' && c <= L'Ｚ')) return Kind::latin;
+        if (c == L'.' || c == L'．') return Kind::dot;
+        if (c == L' ' || c == L'\t' || c == 0x3000) return Kind::space;
+        if (c == 0x3001 || c == 0x3002 || c == 0xFF01 || c == 0xFF0C || c == 0xFF1F
+            || (c >= 0x300C && c <= 0x300F) || c == 0xFF08 || c == 0xFF09) return Kind::isolated;
+    }
+    int i = 0;
+    const int n = static_cast<int>(cluster.size());
+    UChar32 first = 0;
+    U16_NEXT(cluster, i, n, first);
+    if (u_isUWhiteSpace(first)) return Kind::space;
+    if (u_ispunct(first)) return Kind::isolated;
+    if (u_hasBinaryProperty(first, UCHAR_EMOJI)) return Kind::isolated;
+    while (i < n) {
+        UChar32 cp = 0;
+        U16_NEXT(cluster, i, n, cp);
+        if (u_hasBinaryProperty(cp, UCHAR_EMOJI)) return Kind::isolated;
+    }
+    return Kind::other;
+}
+
+constexpr bool alphanumeric(Kind k) noexcept { return k == Kind::digit || k == Kind::latin; }
+}
+
+bool containsJapanese(std::wstring_view text) noexcept {
     for (int i = 0, n = static_cast<int>(text.size()); i < n;) {
-        UChar32 c;
+        UChar32 c = 0;
         U16_NEXT(text, i, n, c);
         if (c == 0x3005 || (c >= 0x3040 && c <= 0x30FF) || (c >= 0x3400 && c <= 0x4DBF)
             || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF)
@@ -21,103 +64,115 @@ bool japanese(Text text) {
     return false;
 }
 
-enum class Kind { digit, latin, dot, space, isolated, other };
-
-Kind kind(Text cluster) {
-    const auto c = cluster.front();
-    if (cluster.size() == 1) {
-        if ((c >= L'0' && c <= L'9') || (c >= L'０' && c <= L'９')) return Kind::digit;
-        if ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z')
-            || (c >= L'ａ' && c <= L'ｚ') || (c >= L'Ａ' && c <= L'Ｚ')) return Kind::latin;
-        if (c == L'.' || c == L'．') return Kind::dot;
-    }
-    if (u_isUWhiteSpace(c)) return Kind::space;
-    if (u_ispunct(c)) return Kind::isolated;
-    for (int i = 0, n = static_cast<int>(cluster.size()); i < n;) {
-        UChar32 cp;
-        U16_NEXT(cluster, i, n, cp);
-        if (u_hasBinaryProperty(cp, UCHAR_EMOJI)) return Kind::isolated;
-    }
-    return Kind::other;
+void Navigator::BreakIteratorDeleter::operator()(UBreakIterator* it) const noexcept {
+    if (it) ubrk_close(it);
 }
 
-bool alphanumeric(Kind k) { return k == Kind::digit || k == Kind::latin; }
-
-std::optional<int> nextStop(const SaltorPredictor* model, Text line, int pos, Direction direction) {
-    const int size = static_cast<int>(line.size());
-    std::string bytes(size * 3, '\0');
-    int count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, line.data(), size,
-        bytes.data(), static_cast<int>(bytes.size()), nullptr, nullptr);
-    if (!count) return {};
-    std::vector<uint32_t> ends(size);
-    auto n = saltor_ends(model, reinterpret_cast<const uint8_t*>(bytes.data()), count, ends.data(), size);
-    if (n <= 0 || n > size || ends[n - 1] != line.size()) return {};
-
-    // As in Boundaries.swift, only allow predicted stops between whole grapheme clusters.
+Navigator::Navigator() {
     UErrorCode error = U_ZERO_ERROR;
-    std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> it(
-        ubrk_open(UBRK_CHARACTER, "ja", line.data(), size, &error), ubrk_close);
-    if (U_FAILURE(error) || !it || !ubrk_isBoundary(it.get(), pos)) return {};
-    struct Cluster { int start; Kind type; };
-    std::vector<Cluster> clusters;
-    for (int start = ubrk_first(it.get()), end; (end = ubrk_next(it.get())) != UBRK_DONE; start = end)
-        clusters.push_back({start, kind(line.substr(start, end - start))});
+    UBreakIterator* it = ubrk_open(UBRK_CHARACTER, "ja", nullptr, 0, &error);
+    if (U_SUCCESS(error) && it) breakIterator.reset(it);
+}
 
+std::optional<int> Navigator::nextStop(Text line, int pos, Direction direction) {
+    const int size = static_cast<int>(line.size());
+    utf8Buffer.resize(static_cast<size_t>(size) * 3);
+    const int count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, line.data(), size,
+        utf8Buffer.data(), static_cast<int>(utf8Buffer.size()), nullptr, nullptr);
+    if (!count) return {};
+    endsBuffer.resize(static_cast<size_t>(size));
+    const auto n = saltor_ends(model.get(), reinterpret_cast<const uint8_t*>(utf8Buffer.data()),
+        static_cast<size_t>(count), endsBuffer.data(), endsBuffer.size());
+    if (n <= 0 || n > size || endsBuffer[n - 1] != line.size()) return {};
+
+    // As in Boundaries.swift, stream stops in one pass with 1-cluster lookahead
+    // and only allow predicted stops between whole grapheme clusters.
+    UBreakIterator* it = breakIterator.get();
+    const int start0 = ubrk_first(it);
+    const int end0 = ubrk_next(it);
+    if (start0 != 0 || end0 == UBRK_DONE) return direction == Direction::left ? 0 : size;
+
+    Kind prev = kind(line.substr(0, end0));
+    int currOffset = end0;
+    int nextEnd = ubrk_next(it);
+    if (nextEnd == UBRK_DONE) return direction == Direction::left ? 0 : size;
+
+    Kind curr = kind(line.substr(currOffset, nextEnd - currOffset));
     int last = 0;
     ptrdiff_t prediction = 0;
-    for (size_t i = 1; i < clusters.size(); ++i) {
-        auto [offset, current] = clusters[i];
-        const Kind previous = clusters[i - 1].type;
-        if (current == Kind::dot && previous == Kind::digit
-            && i + 1 < clusters.size() && clusters[i + 1].type == Kind::digit)
-            current = clusters[i].type = Kind::latin;
+    auto shouldStop = [&](Kind previous, Kind current, int offset) noexcept {
         if ((alphanumeric(previous) && alphanumeric(current))
-            || (previous == Kind::space && current == Kind::space)) continue;
+            || (previous == Kind::space && current == Kind::space)) return false;
         if (previous == Kind::other && current == Kind::other) {
-            while (prediction < n && ends[prediction] < static_cast<unsigned>(offset)) ++prediction;
-            if (prediction == n || ends[prediction] != static_cast<unsigned>(offset)) continue;
+            while (prediction < n && endsBuffer[prediction] < static_cast<uint32_t>(offset)) ++prediction;
+            return prediction < n && endsBuffer[prediction] == static_cast<uint32_t>(offset);
         }
-        if (direction == Direction::left && offset >= pos) return last;
-        if (direction == Direction::right && offset > pos) return offset;
-        last = offset;
+        return true;
+    };
+
+    for (int afterNext; (afterNext = ubrk_next(it)) != UBRK_DONE;) {
+        const Kind next = kind(line.substr(nextEnd, afterNext - nextEnd));
+        const Kind adjusted = (curr == Kind::dot && prev == Kind::digit && next == Kind::digit)
+            ? Kind::latin : curr;
+        if (shouldStop(prev, adjusted, currOffset)) {
+            if (direction == Direction::left && currOffset >= pos) return last;
+            if (direction == Direction::right && currOffset > pos) return currOffset;
+            last = currOffset;
+        }
+        prev = adjusted;
+        curr = next;
+        currOffset = nextEnd;
+        nextEnd = afterNext;
+    }
+
+    if (shouldStop(prev, curr, currOffset)) {
+        if (direction == Direction::left && currOffset >= pos) return last;
+        if (direction == Direction::right && currOffset > pos) return currOffset;
+        last = currOffset;
     }
     return direction == Direction::left ? last : size;
 }
-}
 
-std::optional<int> Navigator::target(Window w, Direction direction, bool japaneseOnly) const {
+std::optional<int> Navigator::target(Window w, Direction direction, bool japaneseOnly) {
     auto [text, p, selected, clippedLeft, clippedRight] = w;
-    if (text.empty() || text.size() > 4096 || p < 0 || p > static_cast<int>(text.size())) return {};
+    if (!model || !breakIterator || text.empty() || text.size() > 4096
+        || p < 0 || p > static_cast<int>(text.size())) return {};
     const int n = static_cast<int>(text.size());
-    if (p > 0 && p < n && text[p - 1] == '\r' && text[p] == '\n') return {};
-    auto lineStart = [&](int i) {
-        while (i > 0 && breaks.find(text[i - 1]) == Text::npos) --i;
+    if (p > 0 && p < n && text[p - 1] == L'\r' && text[p] == L'\n') return {};
+    auto lineStart = [&](int i) noexcept {
+        while (i > 0 && !isLineBreak(text[i - 1])) --i;
         return i;
     };
-    auto lineEnd = [&](int i) {
-        while (i < n && breaks.find(text[i]) == Text::npos) ++i;
+    auto lineEnd = [&](int i) noexcept {
+        while (i < n && !isLineBreak(text[i])) ++i;
         return i;
     };
     const int start = lineStart(p), end = lineEnd(p);
     if ((clippedLeft && start < 2) || (clippedRight && end + 1 >= n)
         || p - start > 2048 || end - p > 2048) return {};
-    const int before = start == 0 ? 0 : start - (start >= 2 && text.substr(start - 2, 2) == L"\r\n" ? 2 : 1);
-    const int after = end == n ? n : end + (text.substr(end, 2) == L"\r\n" ? 2 : 1);
+    const int before = start == 0 ? 0 : start - (start >= 2 && text[start - 2] == L'\r' && text[start - 1] == L'\n' ? 2 : 1);
+    const int after = end == n ? n : end + (end + 1 < n && text[end] == L'\r' && text[end + 1] == L'\n' ? 2 : 1);
     const bool left = direction == Direction::left;
-    Text line = text.substr(start, end - start);
+    const Text line = text.substr(start, end - start);
     if (japaneseOnly) {
         Text check = line;
         if (line.empty()) {
             if (left) check = text.substr(lineStart(before), before - lineStart(before));
             else check = text.substr(after, lineEnd(after) - after);
         }
-        if (!japanese(check)) return {};
+        if (!containsJapanese(check)) return {};
     }
     if (!selected && left && p == start) return before;
     if (!selected && !left && p == end) return after;
     if (line.empty()) return p;
-    auto stop = nextStop(model.get(), line, p - start, direction);
+
+    UErrorCode error = U_ZERO_ERROR;
+    ubrk_setText(breakIterator.get(), line.data(), static_cast<int>(line.size()), &error);
+    if (U_FAILURE(error) || !ubrk_isBoundary(breakIterator.get(), p - start)) return {};
+    if (selected) return isValidUtf16(line) ? std::optional<int>(p) : std::nullopt;
+
+    const auto stop = nextStop(line, p - start, direction);
     if (!stop) return {};
-    return selected ? p : start + *stop;
+    return start + *stop;
 }
 }

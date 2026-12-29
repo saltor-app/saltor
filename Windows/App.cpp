@@ -12,8 +12,13 @@ constexpr wchar_t sample[] = L"私は東京都に住んでいます。";
 constexpr UINT trayEvent = WM_APP + 1;
 enum Menu { pauseResume = 201, japanese, ctrl, ctrlAlt, help, login, quit };
 
+struct UniqueHandle {
+    HANDLE value = nullptr;
+    ~UniqueHandle() { if (value) CloseHandle(value); }
+};
+
 bool option(const wchar_t* name, bool fallback) {
-    DWORD value, bytes = sizeof(value);
+    DWORD value = 0, bytes = sizeof(value);
     return RegGetValueW(HKEY_CURRENT_USER, prefs, name, RRF_RT_REG_DWORD, nullptr, &value, &bytes)
         == ERROR_SUCCESS ? value != 0 : fallback;
 }
@@ -27,14 +32,32 @@ bool autoStart() {
     return RegGetValueW(HKEY_CURRENT_USER, runKey, L"Saltor", RRF_RT_REG_SZ, nullptr, nullptr, &bytes) == ERROR_SUCCESS;
 }
 
+std::wstring executablePath() {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD count = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+        if (!count) return {};
+        if (count < path.size()) {
+            path.resize(count);
+            return path;
+        }
+        if (path.size() >= 32768) return {};
+        path.resize(path.size() * 2);
+    }
+}
+
 bool toggleAutoStart() {
     if (autoStart()) return RegDeleteKeyValueW(HKEY_CURRENT_USER, runKey, L"Saltor") == ERROR_SUCCESS;
-    wchar_t exe[MAX_PATH];
-    auto count = GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
-    if (!count || count >= ARRAYSIZE(exe)) return false;
-    std::wstring command = L"\"" + std::wstring(exe) + L"\"";
+    const std::wstring exe = executablePath();
+    if (exe.empty()) return false;
+    const std::wstring command = L"\"" + exe + L"\"";
     return RegSetKeyValueW(HKEY_CURRENT_USER, runKey, L"Saltor", REG_SZ, command.c_str(),
         static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
+HICON loadScaledIcon(int cxMetric, int cyMetric, UINT dpi) {
+    return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_SALTOR), IMAGE_ICON,
+        GetSystemMetricsForDpi(cxMetric, dpi), GetSystemMetricsForDpi(cyMetric, dpi), 0));
 }
 
 const wchar_t* message(Status status) {
@@ -57,15 +80,40 @@ struct App {
     NOTIFYICONDATAW icon{sizeof(icon)};
     UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     HFONT title = nullptr, example = nullptr;
+    HICON smallIcon = nullptr, bigIcon = nullptr;
     HWND window = nullptr;
+    bool iconAdded = false;
+
+    void updateIcons() {
+        const UINT dpi = GetDpiForWindow(window);
+        HICON nextSmall = loadScaledIcon(SM_CXSMICON, SM_CYSMICON, dpi);
+        HICON nextBig = loadScaledIcon(SM_CXICON, SM_CYICON, dpi);
+        if (nextSmall) {
+            SendMessageW(window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(nextSmall));
+            if (smallIcon) DestroyIcon(smallIcon);
+            smallIcon = nextSmall;
+        }
+        if (nextBig) {
+            SendMessageW(window, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(nextBig));
+            if (bigIcon) DestroyIcon(bigIcon);
+            bigIcon = nextBig;
+        }
+        if (iconAdded && smallIcon) {
+            icon.hIcon = smallIcon;
+            icon.uFlags = NIF_ICON;
+            Shell_NotifyIconW(NIM_MODIFY, &icon);
+        }
+    }
 
     void refresh() {
         const wchar_t* shortcut = settings.alt ? L"Ctrl + 左 Alt" : L"Ctrl";
-        std::wstring hint = L"「東京」の前で " + std::wstring(shortcut) + L" + → を押してみましょう。";
+        const std::wstring hint = L"「東京」の前で " + std::wstring(shortcut) + L" + → を押してみましょう。";
         SetDlgItemTextW(window, IDC_HINT, hint.c_str());
         SetDlgItemTextW(window, IDC_STATUS, settings.enabled ?
             L"Saltor は動作中です。設定はタスクトレイから変更できます。" :
             L"一時停止中です。タスクトレイから「再開」を選んでください。");
+        if (!iconAdded) return;
+        icon.uFlags = NIF_TIP | NIF_SHOWTIP;
         wcscpy_s(icon.szTip, settings.enabled ?
             (settings.alt ? L"Saltor — Ctrl + 左 Alt + ← / →" : L"Saltor — Ctrl + ← / →") : L"Saltor — 一時停止中");
         Shell_NotifyIconW(NIM_MODIFY, &icon);
@@ -76,8 +124,11 @@ struct App {
         icon.uID = 1;
         icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
         icon.uCallbackMessage = trayEvent;
-        icon.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_SALTOR));
+        icon.hIcon = smallIcon ? smallIcon : LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_SALTOR));
+        wcscpy_s(icon.szTip, settings.enabled ?
+            (settings.alt ? L"Saltor — Ctrl + 左 Alt + ← / →" : L"Saltor — Ctrl + ← / →") : L"Saltor — 一時停止中");
         if (!Shell_NotifyIconW(NIM_ADD, &icon)) return false;
+        iconAdded = true;
         icon.uVersion = NOTIFYICON_VERSION_4;
         Shell_NotifyIconW(NIM_SETVERSION, &icon);
         refresh();
@@ -86,14 +137,17 @@ struct App {
 
     void fonts() {
         LOGFONTW font{};
-        GetObjectW(reinterpret_cast<HFONT>(SendMessageW(window, WM_GETFONT, 0, 0)), sizeof(font), &font);
+        auto base = reinterpret_cast<HFONT>(SendMessageW(window, WM_GETFONT, 0, 0));
+        if (!base || !GetObjectW(base, sizeof(font), &font)) return;
+        const UINT dpi = GetDpiForWindow(window);
         auto apply = [&](int control, HFONT& handle, int points, int weight) {
-            font.lfHeight = -MulDiv(points, GetDpiForWindow(window), 72);
+            font.lfHeight = -MulDiv(points, static_cast<int>(dpi), 72);
             font.lfWeight = weight;
-            auto fresh = CreateFontIndirectW(&font);
-            SendDlgItemMessageW(window, control, WM_SETFONT, reinterpret_cast<WPARAM>(fresh), TRUE);
-            if (handle) DeleteObject(handle);
-            handle = fresh;
+            if (HFONT fresh = CreateFontIndirectW(&font)) {
+                SendDlgItemMessageW(window, control, WM_SETFONT, reinterpret_cast<WPARAM>(fresh), TRUE);
+                if (handle) DeleteObject(handle);
+                handle = fresh;
+            }
         };
         apply(IDC_TITLE, title, 14, FW_BOLD);
         apply(IDC_SAMPLE, example, 13, FW_NORMAL);
@@ -111,9 +165,22 @@ struct App {
         SetFocus(GetDlgItem(window, IDC_SAMPLE));
     }
 
+    void cleanup() {
+        if (iconAdded) {
+            Shell_NotifyIconW(NIM_DELETE, &icon);
+            iconAdded = false;
+        }
+        if (title) { DeleteObject(title); title = nullptr; }
+        if (example) { DeleteObject(example); example = nullptr; }
+        if (smallIcon) { DestroyIcon(smallIcon); smallIcon = nullptr; }
+        if (bigIcon) { DestroyIcon(bigIcon); bigIcon = nullptr; }
+    }
+
     void menu(POINT pt) {
         HMENU popup = CreatePopupMenu();
-        AppendMenuW(popup, MF_GRAYED, 0, settings.enabled ? message(keyboard.status) : L"一時停止中");
+        if (!popup) return;
+        const Status currentStatus = keyboard.status.load(std::memory_order_relaxed);
+        AppendMenuW(popup, MF_GRAYED, 0, settings.enabled ? message(currentStatus) : L"一時停止中");
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(popup, MF_STRING, pauseResume, settings.enabled ? L"一時停止" : L"再開");
         AppendMenuW(popup, settings.japaneseOnly ? MF_CHECKED : MF_STRING, japanese, L"日本語を含む行のみ");
@@ -127,11 +194,11 @@ struct App {
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(popup, MF_STRING, quit, L"Saltor を終了");
         SetForegroundWindow(window);
-        UINT command = TrackPopupMenu(popup, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
+        const UINT command = TrackPopupMenu(popup, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
             pt.x, pt.y, 0, window, nullptr);
         DestroyMenu(popup);
         PostMessageW(window, WM_NULL, 0, 0);
-        bool saved;
+        bool saved = true;
         switch (command) {
         case pauseResume: saved = save(L"Enabled", settings.enabled = !settings.enabled); break;
         case japanese: saved = save(L"JapaneseOnly", settings.japaneseOnly = !settings.japaneseOnly); break;
@@ -154,8 +221,7 @@ INT_PTR CALLBACK dialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         app = reinterpret_cast<App*>(l);
         SetWindowLongPtrW(hwnd, DWLP_USER, l);
         app->window = hwnd;
-        SendMessageW(hwnd, WM_SETICON, ICON_BIG,
-            reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_SALTOR))));
+        app->updateIcons();
         app->fonts();
         app->reset();
         return FALSE;
@@ -171,6 +237,7 @@ INT_PTR CALLBACK dialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             app->menu({GET_X_LPARAM(w), GET_Y_LPARAM(w)});
         return TRUE;
     case WM_DPICHANGED:
+        app->updateIcons();
         app->fonts();
         return FALSE;
     case WM_COMMAND:
@@ -182,9 +249,7 @@ INT_PTR CALLBACK dialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         ShowWindow(hwnd, SW_HIDE);
         return TRUE;
     case WM_DESTROY:
-        Shell_NotifyIconW(NIM_DELETE, &app->icon);
-        DeleteObject(app->title);
-        DeleteObject(app->example);
+        app->cleanup();
         PostQuitMessage(0);
         return TRUE;
     }
@@ -193,13 +258,13 @@ INT_PTR CALLBACK dialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
-    HANDLE single = CreateMutexW(nullptr, FALSE, L"Local\\Saltor.WordNavigation");
-    if (!single || GetLastError() == ERROR_ALREADY_EXISTS) {
+    UniqueHandle single{CreateMutexW(nullptr, FALSE, L"Local\\Saltor.WordNavigation")};
+    if (!single.value) return 1;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (HWND previous = FindWindowW(L"#32770", L"Saltor — 動作確認と使い方")) {
             ShowWindowAsync(previous, SW_RESTORE);
             SetForegroundWindow(previous);
         }
-        if (single) CloseHandle(single);
         return 0;
     }
     App app;
@@ -222,6 +287,5 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         }
     }
     if (IsWindow(hwnd)) DestroyWindow(hwnd);
-    CloseHandle(single);
     return 0;
 }

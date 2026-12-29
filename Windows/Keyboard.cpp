@@ -1,13 +1,14 @@
 #include "Keyboard.h"
+#include <utility>
 
 namespace saltor {
 namespace {
 thread_local Keyboard* active;
-bool held(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+bool held(int vk) noexcept { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 }
 
 bool Keyboard::start(Settings initial) {
-    settings = initial;
+    settings.store(initial, std::memory_order_relaxed);
     std::promise<bool> model, hookReady;
     auto ready = model.get_future(), installed = hookReady.get_future();
     worker = std::thread(&Keyboard::runWorker, this, std::move(model));
@@ -18,12 +19,14 @@ bool Keyboard::start(Settings initial) {
 
 Keyboard::~Keyboard() {
     if (listener.joinable()) {
-        PostThreadMessageW(listenerId, WM_QUIT, 0, 0);
+        if (const DWORD id = listenerId.load(std::memory_order_acquire))
+            PostThreadMessageW(id, WM_QUIT, 0, 0);
         listener.join();
     }
     {
         std::lock_guard lock(mutex);
         stopping = true;
+        if (busy) activeRequest.cancel();
     }
     wake.notify_one();
     if (worker.joinable()) worker.join();
@@ -39,36 +42,44 @@ void Keyboard::runWorker(std::promise<bool> started) {
         started.set_value(bool(fields));
         while (fields) {
             std::unique_lock lock(mutex);
-            wake.wait(lock, [&] { return stopping || pending || released; });
+            wake.wait(lock, [&] { return stopping || hasJob || released; });
             if (stopping) break;
-            auto job = std::move(pending);
-            auto up = std::exchange(released, 0u);
+            const bool run = std::exchange(hasJob, false);
+            const unsigned up = std::exchange(released, 0u);
             lock.unlock();
             for (auto d : {Direction::left, Direction::right})
                 if (up & (1u << static_cast<int>(d))) fields.release(d);
-            if (!job) continue;
-            const auto result = job->request.expired() ? Status::timeout : fields.move(job->request);
+            if (!run) continue;
+            const auto outcome = activeRequest.expired() ? Status::timeout : fields.move(activeRequest);
             lock.lock();
+            result = outcome;
+            hasResult = true;
             busy = false;
-            job->reply.set_value(result);
+            lock.unlock();
+            done.notify_one();
         }
     }
     CoUninitialize();
 }
 
 Status Keyboard::move(Direction d, bool japaneseOnly, bool repeat) {
-    auto job = std::make_shared<Job>(d, japaneseOnly, repeat);
-    if (!job->request.focus.field) return Status::unsupported;
-    auto reply = job->reply.get_future();
-    {
-        std::lock_guard lock(mutex);
-        if (busy) return Status::timeout;
-        busy = true;
-        pending = job;
-    }
+    const Focus focus = Focus::current();
+    if (!focus.field) return Status::unsupported;
+    const auto deadline = Clock::now() + timeout;
+    std::unique_lock lock(mutex);
+    if (busy) return Status::timeout;
+    activeRequest.focus = focus;
+    activeRequest.direction = d;
+    activeRequest.japaneseOnly = japaneseOnly;
+    activeRequest.repeat = repeat;
+    activeRequest.deadline = deadline;
+    activeRequest.phase.store(Request::Phase::pending, std::memory_order_release);
+    busy = true;
+    hasJob = true;
+    hasResult = false;
     wake.notify_one();
-    if (reply.wait_until(job->request.deadline) == std::future_status::ready) return reply.get();
-    return job->request.cancel() ? Status::timeout : Status::uncertain;
+    if (done.wait_until(lock, deadline, [&] { return hasResult; })) return result;
+    return activeRequest.cancel() ? Status::timeout : Status::uncertain;
 }
 
 bool Keyboard::handle(Direction d, bool up) {
@@ -83,13 +94,16 @@ bool Keyboard::handle(Direction d, bool up) {
         wake.notify_one();
         return true;
     }
-    auto config = settings.load();
-    bool matches = config.matches(held(VK_CONTROL), held(VK_MENU), held(VK_SHIFT),
-        held(VK_LWIN) || held(VK_RWIN)) && !held(VK_RMENU); // Leave AltGr alone.
-    return key.down(matches, [&](bool repeat) {
-        auto result = move(d, config.japaneseOnly, repeat);
-        status = result;
-        return result;
+    Settings config{};
+    return key.down([&] {
+        config = settings.load(std::memory_order_relaxed);
+        return config.enabled && held(VK_CONTROL)
+            && config.matches(true, held(VK_MENU), held(VK_SHIFT), held(VK_LWIN) || held(VK_RWIN))
+            && !held(VK_RMENU); // Leave AltGr alone.
+    }, [&](bool repeat) {
+        const auto outcome = move(d, config.japaneseOnly, repeat);
+        status.store(outcome, std::memory_order_relaxed);
+        return outcome;
     });
 }
 
@@ -105,7 +119,7 @@ LRESULT CALLBACK Keyboard::hook(int code, WPARAM w, LPARAM l) {
 
 void Keyboard::runListener(std::promise<bool> started) {
     active = this;
-    listenerId = GetCurrentThreadId();
+    listenerId.store(GetCurrentThreadId(), std::memory_order_release);
     MSG msg;
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
     HHOOK listenerHook = SetWindowsHookExW(WH_KEYBOARD_LL, hook, GetModuleHandleW(nullptr), 0);
