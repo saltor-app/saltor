@@ -4,8 +4,8 @@ cask "saltor" do
 
   url "https://github.com/saltor-app/saltor/releases/download/v#{version}/Saltor.app.zip"
   name "Saltor"
-  desc "Japanese word-level cursor navigation (Option + Left/Right) for macOS"
-  homepage "https://github.com/saltor-app/saltor"
+  desc "Move the cursor by Japanese words with Option and the arrow keys"
+  homepage "https://saltor-app.github.io/saltor/"
 
   depends_on macos: ">= :sonoma"
   depends_on arch: :arm64
@@ -17,12 +17,8 @@ cask "saltor" do
   ]
 
   caveats <<~EOS
-    Saltor requires Accessibility permission to move the cursor across apps:
-      System Settings -> Privacy & Security -> Accessibility -> Saltor
-
-    Because releases are ad-hoc signed (not notarized), install with:
-      brew install --cask --no-quarantine saltor-app/tap/saltor
-    or remove the quarantine attribute after installation:
-      xattr -dr com.apple.quarantine /Applications/Saltor.app
+    Saltor is ad-hoc signed and has not been notarized by Apple.
+    Open Saltor and allow it in System Settings > Privacy & Security > Accessibility.
+    Setup instructions: https://github.com/saltor-app/saltor#macの初期設定
   EOS
 end
