@@ -1,10 +1,6 @@
 //! C interface to a single immutable, embedded predictor. Never retain caller buffers.
-use std::{cell::RefCell, panic::catch_unwind, ptr, slice, str};
+use std::{panic::catch_unwind, ptr, slice, str};
 use vaporetto::{Model, Predictor, Sentence};
-
-thread_local! {
-    static SENTENCE: RefCell<Sentence> = RefCell::new(Sentence::default());
-}
 
 #[inline]
 fn utf16_len(s: &str) -> u32 {
@@ -59,24 +55,17 @@ pub unsafe extern "C" fn saltor_ends(
     catch_unwind(|| {
         let text = str::from_utf8(slice::from_raw_parts(input, bytes)).ok()?;
         let ends = slice::from_raw_parts_mut(output, capacity);
-        SENTENCE.with(|cell| {
-            let mut sentence = cell.borrow_mut();
-            let result = (|| {
-                sentence.update_raw(text).ok()?;
-                (*handle).predict(&mut sentence);
-                let mut offset = 0u32;
-                let mut count = 0usize;
-                for token in sentence.iter_tokens() {
-                    offset += utf16_len(token.surface());
-                    *ends.get_mut(count)? = offset;
-                    count += 1;
-                }
-                Some(count as isize)
-            })();
-            // Clear user text from the reusable buffer while keeping heap capacities warm.
-            let _ = sentence.update_raw(" ");
-            result
-        })
+        // Sentence borrows both the caller's UTF-8 buffer and the predictor for this call.
+        let mut sentence = Sentence::from_raw(text).ok()?;
+        (*handle).predict(&mut sentence);
+        let mut offset = 0u32;
+        let mut count = 0usize;
+        for token in sentence.iter_tokens() {
+            offset += utf16_len(token.surface());
+            *ends.get_mut(count)? = offset;
+            count += 1;
+        }
+        Some(count as isize)
     })
     .ok()
     .flatten()
