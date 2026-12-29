@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Saltor — 日本語カーソル移動デモ</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='64 64 896 896'%3E%3Crect x='64' y='64' width='896' height='896' rx='206' fill='%230071E3'/%3E%3Crect x='610' y='636' width='218' height='82' rx='41' fill='%23fff' fill-opacity='.35'/%3E%3Crect x='340' y='636' width='218' height='82' rx='41' fill='%23fff' fill-opacity='.62'/%3E%3Cpath d='M799 444C714 256 524 286 388 361' fill='none' stroke='%23fff' stroke-width='52' stroke-linecap='round'/%3E%3Cpath d='M415 283L380 366L469 380' fill='none' stroke='%23fff' stroke-width='52' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='234' y='422' width='48' height='314' rx='24' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
 
@@ -50,20 +51,16 @@
   .s-app-icon {
     width: 3.25rem;
     height: 3.25rem;
-    border-radius: 0.875rem;
-    background: linear-gradient(180deg, #3294ff 0%, #0066dc 100%);
-    color: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.625rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
     flex-shrink: 0;
-    box-shadow:
-      0 8px 20px rgba(0, 102, 220, 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.4);
     user-select: none;
+  }
+  .s-app-icon svg {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
   .s-hero-title {
     margin: 0;
@@ -625,7 +622,19 @@
 <body>
 <div class="shell">
   <header class="s-hero">
-    <div class="s-app-icon" aria-hidden="true">語</div>
+    <div class="s-app-icon" aria-hidden="true">
+      <svg viewBox="64 64 896 896" xmlns="http://www.w3.org/2000/svg">
+        <rect x="64" y="64" width="896" height="896" rx="206" fill="#0071E3"/>
+        <rect x="610" y="636" width="218" height="82" rx="41" fill="#FFFFFF" fill-opacity="0.34"/>
+        <rect x="340" y="636" width="218" height="82" rx="41" fill="#FFFFFF" fill-opacity="0.62"/>
+        <rect x="786" y="476" width="26" height="118" rx="13" fill="#FFFFFF" fill-opacity="0.48"/>
+        <path d="M 799 444 C 714 256, 524 286, 388 361" fill="none" stroke="#FFFFFF" stroke-width="46" stroke-linecap="round"/>
+        <path d="M 415 283 L 380 366 L 469 380" fill="none" stroke="#FFFFFF" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="234" y="422" width="44" height="314" rx="22" fill="#FFFFFF"/>
+        <rect x="202" y="422" width="108" height="34" rx="17" fill="#FFFFFF"/>
+        <rect x="202" y="702" width="108" height="34" rx="17" fill="#FFFFFF"/>
+      </svg>
+    </div>
     <div>
       <h1 class="s-hero-title">Saltor</h1>
       <p class="s-hero-sub">macOS で、確定済みの日本語を ⌥ + ← / → で単語ごとに移動する。</p>

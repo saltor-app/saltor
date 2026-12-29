@@ -12,6 +12,17 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin/Saltor" "$app/Contents/MacOS/Saltor"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/*.txt "$app/Contents/Resources/"
+if [[ -f Resources/AppIcon.png ]]; then
+    iconset="$(mktemp -d)/AppIcon.iconset"
+    mkdir -p "$iconset"
+    for size in 16 32 128 256 512; do
+        sips -z "$size" "$size" Resources/AppIcon.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
+        double=$((size * 2))
+        sips -z "$double" "$double" Resources/AppIcon.png --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+    rm -rf "$(dirname "$iconset")"
+fi
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign "${SIGN_IDENTITY:--}" --options runtime "$app"
 codesign --verify --strict --verbose=2 "$app"
