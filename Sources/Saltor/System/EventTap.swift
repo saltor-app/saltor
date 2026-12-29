@@ -139,6 +139,15 @@ final class EventTap {
         port = nil
     }
 
+    private func matchingConfig(for event: CGEvent) -> KeySettings? {
+        let flags = event.flags.intersection(Self.relevantModifiers)
+        guard flags.contains(.maskAlternate),
+            flags.isDisjoint(with: [.maskCommand, .maskShift])
+        else { return nil }
+        let config = state.current
+        return config.enabled && flags == config.modifiers ? config : nil
+    }
+
     fileprivate func consume(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .keyDown || type == .keyUp {
             let direction: Direction
@@ -151,13 +160,15 @@ final class EventTap {
                 setOrigin(nil, for: direction)
                 return router.release(direction)
             }
-            let config = state.current
-            let matches =
-                config.enabled
-                && event.flags.intersection(Self.relevantModifiers) == config.modifiers
             let repeating = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-            return router.press(direction, repeating: repeating, matches: matches) { expected in
-                autoreleasepool {
+            var matched: KeySettings?
+            func checkMatch() -> Bool {
+                matched = matchingConfig(for: event)
+                return matched != nil
+            }
+            return router.press(direction, repeating: repeating, matches: checkMatch()) { expected in
+                guard let config = matched else { return .pass }
+                return autoreleasepool {
                     self.move(direction, config: config, expected: expected)
                 }
             }

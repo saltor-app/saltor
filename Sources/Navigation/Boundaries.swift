@@ -4,17 +4,6 @@ import Foundation
 enum Boundaries {
     private enum Kind { case digit, latin, dot, space, isolated, other }
 
-    static func containsJapanese(_ text: String) -> Bool {
-        text.unicodeScalars.contains {
-            switch $0.value {
-            case 0x3005, 0x3040...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF,
-                0xF900...0xFAFF, 0xFF66...0xFF9F, 0x20000...0x323AF:
-                return true
-            default: return false
-            }
-        }
-    }
-
     static func containsJapanese(
         utf16 units: UnsafeMutableBufferPointer<UInt16>, range: Range<Int>
     ) -> Bool {

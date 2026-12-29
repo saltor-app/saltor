@@ -44,6 +44,7 @@ final class AXField: TextFieldAccess {
     private var length = 0
     private var verifiedSettable = false
     private var supportsRangeRead = true
+    private var cachedValue: NSString?
     private(set) var reason = "入力欄が未対応です"
 
     init(_ focus: Focus, directLayout: Bool, deadline: Deadline) {
@@ -76,17 +77,48 @@ final class AXField: TextFieldAccess {
         role == "AXTextField" || role == "AXTextArea" || role == "AXComboBox"
     }
 
+    private static func containsASCII(_ haystack: String, needle: StaticString) -> Bool {
+        let needleCount = needle.utf8CodeUnitCount
+        let bytes = haystack.utf8
+        guard bytes.count >= needleCount else { return false }
+        return needle.withUTF8Buffer { pattern in
+            var start = bytes.startIndex
+            let limit = bytes.index(bytes.endIndex, offsetBy: -needleCount)
+            while start <= limit {
+                var i = start
+                var matched = true
+                for j in 0..<needleCount {
+                    var b = bytes[i]
+                    if b >= 65 && b <= 90 { b &+= 32 }
+                    if b != pattern[j] {
+                        matched = false
+                        break
+                    }
+                    bytes.formIndex(after: &i)
+                }
+                if matched { return true }
+                if start == limit { break }
+                bytes.formIndex(after: &start)
+            }
+            return false
+        }
+    }
+
     func inspect() -> Selection? {
+        cachedValue = nil
         guard !deadline.expired, !saltor_secure_input() else { return nil }
         var array: CFArray?
         guard
             AXUIElementCopyMultipleAttributeValues(
                 element, Self.attributeNames,
                 AXCopyMultipleAttributeOptions(), &array) == .success,
-            let values = array as? [AnyObject], values.count == Self.attributeCount
+            let values = array, CFArrayGetCount(values) == Self.attributeCount
         else { return nil }
 
-        func get(_ key: Attribute) -> AnyObject { values[key.rawValue] }
+        func get(_ key: Attribute) -> AnyObject {
+            guard let raw = CFArrayGetValueAtIndex(values, key.rawValue) else { return NSNull() }
+            return Unmanaged<AnyObject>.fromOpaque(raw).takeUnretainedValue()
+        }
         func allows(_ key: Attribute, _ expected: Bool) -> Bool {
             let value = get(key)
             return Self.missing(value) || (value as? Bool) == expected
@@ -96,8 +128,8 @@ final class AXField: TextFieldAccess {
         let subroleAllowed =
             Self.missing(subrole)
             || (subrole as? String).map({
-                $0.range(of: "secure", options: .caseInsensitive) == nil
-                    && $0.range(of: "password", options: .caseInsensitive) == nil
+                !Self.containsASCII($0, needle: "secure")
+                    && !Self.containsASCII($0, needle: "password")
             }) == true
 
         guard let role = get(.role) as? String,
@@ -119,7 +151,9 @@ final class AXField: TextFieldAccess {
 
         let selectionsValue = get(.selections)
         if !Self.missing(selectionsValue) {
-            guard let ranges = selectionsValue as? [AnyObject], ranges.count <= 1 else { return nil }
+            guard CFGetTypeID(selectionsValue) == CFArrayGetTypeID(),
+                CFArrayGetCount(selectionsValue as! CFArray) <= 1
+            else { return nil }
         }
 
         if !verifiedSettable {
@@ -152,10 +186,18 @@ final class AXField: TextFieldAccess {
             guard status == .parameterizedAttributeUnsupported else { return nil }
             supportsRangeRead = false
         }
-        guard length <= 4096, !deadline.expired, !saltor_secure_input(),
-            AXUIElementCopyAttributeValue(element, Self.valueAttr, &result) == .success,
-            let text = result as? NSString, text.length == length
-        else { return nil }
+        guard length <= 4096 else { return nil }
+        let text: NSString
+        if let cached = cachedValue {
+            text = cached
+        } else {
+            guard !deadline.expired, !saltor_secure_input(),
+                AXUIElementCopyAttributeValue(element, Self.valueAttr, &result) == .success,
+                let fetched = result as? NSString, fetched.length == length
+            else { return nil }
+            cachedValue = fetched
+            text = fetched
+        }
         if range.location == 0 && range.length == length { return text as String }
         return text.substring(with: range)
     }

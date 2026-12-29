@@ -59,8 +59,9 @@ public final class MoveCoordinator {
 
         // Compare original code units, not canonically equivalent Swift Strings.
         guard field.inspect() == first,
-            let fresh = field.read(window.range), fresh.utf16.elementsEqual(window.raw.utf16),
-            field.stillFocused()
+            field.stillFocused(),
+            let fresh = field.read(window.verifyRange),
+            fresh.utf16.elementsEqual(window.verifyRaw.utf16)
         else { return .cancelled }
         guard !expired() else { return .pass }
         return field.setAndVerify(position: target) ? .arrived(target) : .uncertain

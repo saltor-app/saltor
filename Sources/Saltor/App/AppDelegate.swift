@@ -30,12 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self, selector: #selector(inputChanged),
             name: Notification.Name("com.apple.Carbon.TISNotifySelectedKeyboardInputSourceChanged"),
             object: nil)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(accessibilityChanged),
+            name: Notification.Name("com.apple.accessibility.api"),
+            object: nil)
         update()
-        let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkPermission() }
-        }
-        timer.tolerance = 0.5
-        permissionTimer = timer
         if !AXIsProcessTrusted() { showHelp() }
     }
 
@@ -49,6 +48,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func inputChanged(_ notification: Notification) { update() }
+
+    @objc private func accessibilityChanged(_ notification: Notification) {
+        checkPermission()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            MainActor.assumeIsolated { self?.checkPermission() }
+        }
+    }
 
     private func checkPermission() {
         if AXIsProcessTrusted() != (tap != nil) { update() }
@@ -72,6 +78,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if !trusted, let existing = tap {
             existing.stop()
             tap = nil
+        }
+        if trusted {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+        } else if permissionTimer == nil {
+            let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkPermission() }
+            }
+            timer.tolerance = 0.5
+            permissionTimer = timer
         }
         let title = !trusted ? "語!" : (enabled ? "語" : "語Ⅱ")
         if item.button?.title != title {

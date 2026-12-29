@@ -9,6 +9,7 @@ private final class Field: TextFieldAccess {
     var active = true
     var writes = [Int]()
     var reads = 0
+    var lastReadRange: NSRange?
     var failRead = false
     var failWrite = false
     var afterRead: (() -> Void)?
@@ -20,6 +21,7 @@ private final class Field: TextFieldAccess {
     func stillFocused() -> Bool { active }
     func read(_ range: NSRange) -> String? {
         reads += 1
+        lastReadRange = range
         defer { afterRead?() }
         if failRead { return nil }
         return (text as NSString).substring(with: range)
@@ -116,9 +118,18 @@ final class NavigationTests: XCTestCase {
         let field = Field("東京", 0)
         field.afterRead = { [weak field] in field?.text = "大阪" }
         XCTAssertEqual(move(field), .cancelled)
-        field.afterRead = { [weak field] in field?.active = false }
-        XCTAssertEqual(move(field), .cancelled)
+        let unfocused = Field("東京", 0)
+        unfocused.afterRead = { [weak unfocused] in unfocused?.active = false }
+        XCTAssertEqual(move(unfocused), .cancelled)
+        XCTAssertEqual(unfocused.reads, 1)
         XCTAssertTrue(field.writes.isEmpty)
+        XCTAssertTrue(unfocused.writes.isEmpty)
+
+        // Changing the adjacent Japanese line after reading an empty line cancels the move.
+        let empty = Field("a\n\n猫", 2)
+        empty.afterRead = { [weak empty] in empty?.text = "a\n\nb" }
+        XCTAssertEqual(move(empty, .right), .cancelled)
+        XCTAssertTrue(empty.writes.isEmpty)
     }
 
     func testNoReplayAfterWriteOrTimeout() {
@@ -156,6 +167,21 @@ final class NavigationTests: XCTestCase {
                 XCTFail()
                 return .pass
             })
+
+        // Lazy matcher is skipped on repeats while passing or cancelled.
+        var matchChecks = 0
+        func check(_ value: Bool) -> Bool {
+            matchChecks += 1
+            return value
+        }
+        XCTAssertFalse(router.press(.left, repeating: false, matches: check(false)) { _ in .arrived(1) })
+        XCTAssertFalse(router.press(.left, repeating: true, matches: check(true)) { _ in .arrived(1) })
+        XCTAssertEqual(matchChecks, 1)
+        XCTAssertFalse(router.release(.left))
+        XCTAssertTrue(router.press(.left, repeating: false, matches: check(true)) { _ in .uncertain })
+        XCTAssertTrue(router.press(.left, repeating: true, matches: check(true)) { _ in .arrived(1) })
+        XCTAssertEqual(matchChecks, 2)
+        XCTAssertTrue(router.release(.left))
     }
 
     func testStreamingBoundaryEdgeCases() {
@@ -189,5 +215,13 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(move(atEnd, .right), .arrived(1))
         XCTAssertEqual(atEnd.reads, 1)
         XCTAssertTrue(atEnd.writes.isEmpty)
+
+        // Verification re-reads only the active line and surrounding breaks, not the full 512-char window.
+        let surrounded = Field(
+            String(repeating: "a", count: 400) + "\n私は東京\n" + String(repeating: "b", count: 400),
+            401)
+        XCTAssertEqual(move(surrounded, .right), .arrived(402))
+        XCTAssertEqual(surrounded.reads, 2)
+        XCTAssertEqual(surrounded.lastReadRange, NSRange(location: 400, length: 6))
     }
 }

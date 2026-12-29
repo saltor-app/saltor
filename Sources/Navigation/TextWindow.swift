@@ -10,8 +10,8 @@ struct TextWindow {
         case stop
     }
 
-    let range: NSRange
-    let raw: String
+    let verifyRange: NSRange
+    let verifyRaw: String
     let line: String
     let lineUTF16Count: Int
     let base: Int
@@ -67,6 +67,9 @@ struct TextWindow {
                     ? 0
                     : (right + 1 < count && buffer[right] == 13 && buffer[right + 1] == 10 ? 2 : 1)
 
+                var verifyStart = left - before
+                var verifyEnd = right + after
+
                 if japaneseOnly {
                     let japanese: Bool
                     if left < right {
@@ -75,12 +78,14 @@ struct TextWindow {
                         let adjStart = right + after
                         var adjEnd = adjStart
                         while adjEnd < count && !isBreak(buffer[adjEnd]) { adjEnd += 1 }
+                        verifyEnd = adjEnd
                         japanese = Boundaries.containsJapanese(
                             utf16: buffer, range: adjStart..<adjEnd)
                     } else {
                         let adjEnd = left - before
                         var adjStart = adjEnd
                         while adjStart > 0 && !isBreak(buffer[adjStart - 1]) { adjStart -= 1 }
+                        verifyStart = adjStart
                         japanese = Boundaries.containsJapanese(
                             utf16: buffer, range: adjStart..<adjEnd)
                     }
@@ -103,10 +108,20 @@ struct TextWindow {
                     guard index.samePosition(in: line) != nil else { return .stop }
                 }
 
+                let verifyRange = NSRange(location: start + verifyStart, length: verifyEnd - verifyStart)
+                let verifyRaw: String
+                if verifyStart == 0 && verifyEnd == count {
+                    verifyRaw = raw
+                } else if verifyStart == left && verifyEnd == right {
+                    verifyRaw = line
+                } else {
+                    verifyRaw = String(decoding: buffer[verifyStart..<verifyEnd], as: UTF16.self)
+                }
+
                 return .done(
                     Self(
-                        range: range, raw: raw, line: line,
-                        lineUTF16Count: lineUTF16Count, base: start + left,
+                        verifyRange: verifyRange, verifyRaw: verifyRaw,
+                        line: line, lineUTF16Count: lineUTF16Count, base: start + left,
                         previousBreak: before, nextBreak: after))
             }
 

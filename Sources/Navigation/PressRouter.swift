@@ -39,7 +39,7 @@ public struct PressRouter: Sendable {
     }
 
     public mutating func press(
-        _ key: Direction, repeating: Bool, matches: Bool,
+        _ key: Direction, repeating: Bool, matches: @autoclosure () -> Bool,
         move: (Int?) -> MoveResult
     ) -> Bool {
         var expected: Int?
@@ -50,7 +50,7 @@ public struct PressRouter: Sendable {
             case .moving(let p): expected = p
             }
         }
-        let result = matches ? move(expected) : .pass
+        let result = matches() ? move(expected) : .pass
         switch result {
         case .arrived(let p): self[key] = .moving(p)
         case .pass where !repeating: self[key] = .passing
