@@ -5,7 +5,7 @@ import os
 
 struct KeySettings: Equatable {
     var enabled = true
-    var modifiers: CGEventFlags = .maskAlternate
+    var shortcut = ArrowShortcut(stored: 0)
     var japaneseOnly = true
     var directLayout = false
 }
@@ -47,10 +47,6 @@ final class EventTap {
         var stopped = false
         var runLoop: CFRunLoop?
     }
-
-    private static let relevantModifiers: CGEventFlags = [
-        .maskCommand, .maskControl, .maskShift, .maskAlternate,
-    ]
 
     let state: TapState
     private let lifecycle = OSAllocatedUnfairLock(initialState: Lifecycle())
@@ -140,12 +136,8 @@ final class EventTap {
     }
 
     private func matchingConfig(for event: CGEvent) -> KeySettings? {
-        let flags = event.flags.intersection(Self.relevantModifiers)
-        guard flags.contains(.maskAlternate),
-            flags.isDisjoint(with: [.maskCommand, .maskShift])
-        else { return nil }
         let config = state.current
-        return config.enabled && flags == config.modifiers ? config : nil
+        return config.enabled && config.shortcut.matches(event.flags) ? config : nil
     }
 
     fileprivate func consume(_ type: CGEventType, _ event: CGEvent) -> Bool {

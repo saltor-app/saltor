@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import InputSource
+import Navigation
 import ServiceManagement
 import SwiftUI
 
@@ -17,7 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var help: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        defaults.register(defaults: ["enabled": true, "japaneseOnly": true, "control": false])
+        let initial = ArrowShortcut(stored: 0, legacyControl: defaults.bool(forKey: "control"))
+        defaults.register(defaults: [
+            "enabled": true, "japaneseOnly": true, "shortcutModifiers": Int(initial.flags.rawValue),
+        ])
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
@@ -60,15 +64,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if AXIsProcessTrusted() != (tap != nil) { update() }
     }
 
+    private var shortcut: ArrowShortcut {
+        ArrowShortcut(stored: defaults.integer(forKey: "shortcutModifiers"))
+    }
+
     private func update() {
         let trusted = AXIsProcessTrusted()
         let enabled = defaults.bool(forKey: "enabled")
-        let modifiers: CGEventFlags =
-            defaults.bool(forKey: "control")
-            ? [.maskAlternate, .maskControl] : .maskAlternate
         state.update(
             KeySettings(
-                enabled: enabled && trusted, modifiers: modifiers,
+                enabled: enabled && trusted, shortcut: shortcut,
                 japaneseOnly: defaults.bool(forKey: "japaneseOnly"),
                 directLayout: saltor_direct_layout()))
         if trusted && tap == nil {
@@ -106,14 +111,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(entry)
         }
         let active = defaults.bool(forKey: "enabled")
-        let control = defaults.bool(forKey: "control")
-        add("Saltor    " + (control ? "⌃⌥ ← →" : "⌥ ← →"))
+        add("Saltor    " + shortcut.symbols + " ← / →")
         add(tap == nil ? "アクセシビリティの許可が必要です" : (active ? state.status : "一時停止中"))
         menu.addItem(.separator())
         add(active ? "一時停止" : "再開", #selector(toggleEnabled))
         add("日本語を含む行のみ", #selector(toggleJapanese), checked: defaults.bool(forKey: "japaneseOnly"))
-        add("⌥ ← →", #selector(useOption), checked: !control)
-        add("⌃⌥ ← →", #selector(useControl), checked: control)
+        add("ショートカットを変更…", #selector(editShortcut))
         menu.addItem(.separator())
         add("動作確認と使い方…", #selector(showHelp))
         add("アクセシビリティ設定を開く…", #selector(authorize))
@@ -129,20 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled() { toggle("enabled") }
     @objc private func toggleJapanese() { toggle("japaneseOnly") }
-    @objc private func useOption() {
-        defaults.set(false, forKey: "control")
+    @objc private func editShortcut() {
+        NSApp.activate(ignoringOtherApps: true)
+        guard let selection = ShortcutEditor().run(current: shortcut) else { return }
+        defaults.set(Int(selection.flags.rawValue), forKey: "shortcutModifiers")
         update()
-    }
-    @objc private func useControl() {
-        let alert = NSAlert()
-        alert.messageText = "Control＋Option を使用しますか？"
-        alert.informativeText = "VoiceOverの標準操作と競合します。VoiceOverを使用する場合はOptionのままにしてください。"
-        alert.addButton(withTitle: "変更する")
-        alert.addButton(withTitle: "キャンセル")
-        if alert.runModal() == .alertFirstButtonReturn {
-            defaults.set(true, forKey: "control")
-            update()
-        }
     }
 
     @objc private func authorize() {
