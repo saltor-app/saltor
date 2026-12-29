@@ -3,8 +3,7 @@
 </p>
 <h1 align="center">Saltor</h1>
 <p align="center">
-  <strong>直したい言葉へ、すぐに。</strong><br>
-  Macで日本語を確定したあと、<kbd>⌥ Option</kbd> + <kbd>←</kbd> で単語ごとに戻れます。
+  Macで日本語の文章を編集するときに、<kbd>⌥ Option</kbd> + <kbd>←</kbd> / <kbd>→</kbd> で単語ごとにカーソルを動かせるメニューバーアプリです。
 </p>
 <p align="center">
   <a href="https://saltor-app.github.io/saltor/"><strong>デモサイトを開く</strong></a>
@@ -14,16 +13,16 @@
   <a href="#macの初期設定">Macの初期設定</a>
 </p>
 
-「明日は講演でピクニックです。」と一括変換してしまったら、Optionを押しながら **← を4回** 押してください。文末から9文字分戻って「講演」を「公園」に打ち直せます。
+たとえば「明日は講演でピクニックです。」と誤って変換を確定してしまったとき、文末から <kbd>⌥ Option</kbd> を押しながら <kbd>←</kbd> を4回押すと、9文字分戻って「講演」のすぐ後ろにカーソルが移ります。そのまま「講演」を消して「公園」と打ち直せます。
 
 https://github.com/user-attachments/assets/fc1b560a-bd22-4bac-be9f-ca4c257f321b
 
-[効果音付きの動画を開く（MP4・13秒）](https://saltor-app.github.io/saltor/saltor-demo.mp4) · [スマートフォン向けの縦動画](https://saltor-app.github.io/saltor/saltor-demo-mobile.mp4)
+[効果音付きの動画を開く（MP4、13秒）](https://saltor-app.github.io/saltor/saltor-demo.mp4) · [スマートフォン向けの縦長の動画を開く](https://saltor-app.github.io/saltor/saltor-demo-mobile.mp4)
 
 ## ブラウザで試す
 
-1. [入力デモ](https://saltor-app.github.io/saltor/#demo)を開き、「動画の例文」を選びます。
-2. 「← 前の単語」を4回押すと、「。」「です」「ピクニック」「で」の順に戻ります。
+1. [デモページ](https://saltor-app.github.io/saltor/#demo)を開き、サンプルから「動画の例文」を選びます。
+2. 「← 前の単語」ボタンを4回押すと、「。」「です」「ピクニック」「で」の順にカーソルが戻ります。
 3. 「講演」の2文字を削除し、「公園」と入力します。
 
 ```text
@@ -32,45 +31,49 @@ https://github.com/user-attachments/assets/fc1b560a-bd22-4bac-be9f-ca4c257f321b
 修正後     明日は公園│でピクニックです。
 ```
 
-`│` はカーソルの位置です。Saltorが動かすのはカーソルだけで、言葉の修正は自分で行います。ブラウザ版はインストール不要で、デモサイトの入力欄だけで動きます。ブラウザとMac版では単語の区切りが異なる場合があります。
+`│` はカーソルの位置を表します。Saltorが行うのはカーソルの移動だけで、文字の削除や入力はこれまでどおり手動で行います。デモページではアプリをインストールせずに動作を試せますが、カーソル移動が働くのはページ内の入力欄だけです。なお、デモページとMacのアプリでは単語の区切り方が異なる場合があります。
 
 ## Macの初期設定
 
-SaltorはmacOS 14（Sonoma）以降のメニューバーアプリです。現在は開発中で、[配布版](https://github.com/saltor-app/saltor/releases)とHomebrewでのインストールは準備中です。以下は `Saltor.app` をビルドできた場合の手順です。
+SaltorはmacOS 14（Sonoma）以降に対応したメニューバーアプリです。現在は開発中のため、[リリースページ](https://github.com/saltor-app/saltor/releases)での配布やHomebrewによるインストールは準備中です。ソースコードから `Saltor.app` をビルドした場合は、以下の手順で設定してください。
 
-1. **起動する**　`Saltor.app` を「アプリケーション」フォルダに移して開きます。
-2. **権限を許可する**　メニューバーの「語!」から「アクセシビリティ設定を開く…」を選びます。「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で **Saltor** をオンにします。表示が変わらなければアプリを再起動します。
-3. **移動を試す**　「語」→「動作確認と使い方…」を開き、英数入力に切り替えます。例文の「東京」の直後にカーソルを置き、<kbd>⌥</kbd> + <kbd>←</kbd> で「東京」の直前まで戻れるか確認します。
-4. **必要に応じて自動起動する**　「語」→「ログイン時に起動」をオンにします。
+1. **アプリを起動する**  
+   `Saltor.app` を「アプリケーション」フォルダに移して開きます。
+2. **アクセシビリティを許可する**  
+   メニューバーに表示される「語!」をクリックし、「アクセシビリティ設定を開く…」を選びます。「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で **Saltor** をオンにします。メニューバーの表示が「語」に変わらなければ、アプリを再起動してください。
+3. **動作を確認する**  
+   メニューバーの「語」から「動作確認と使い方…」を開き、入力モードを英数に切り替えます。例文の「東京」の直後にカーソルを置き、<kbd>⌥</kbd> + <kbd>←</kbd> で「東京」の直前まで戻れるか確認します。
+4. **ログイン時に自動で起動する（任意）**  
+   必要な場合は、メニューバーの「語」から「ログイン時に起動」を選びます。
 
 | やりたいこと | 操作 |
 | --- | --- |
 | 前の単語に戻る | <kbd>⌥</kbd> + <kbd>←</kbd> |
 | 次の単語に進む | <kbd>⌥</kbd> + <kbd>→</kbd> |
-| macOS標準のOption操作を残す | 「語」→「⌃⌥ ← →」に変更。VoiceOver利用時は標準設定のままにします |
-| 一時停止・再開 | 「語」→「一時停止」または「語Ⅱ」→「再開」 |
+| macOS標準の <kbd>⌥</kbd> + <kbd>←</kbd> / <kbd>→</kbd> の動作を残す | メニューバーの「語」から「⌃⌥ ← →」を選びます。VoiceOverを使っている場合は、操作が競合するため既定のままにしてください |
+| 動作を一時停止する・再開する | 一時停止するときはメニューバーの「語」から「一時停止」を、再開するときは「語Ⅱ」から「再開」を選びます |
 
-### うまく戻れないとき
+### うまく動かないとき
 
-- まず変換を確定します。日本語入力中に変換状態を判定できない場合は、英数入力に切り替えて試してください。「語」メニューに直近の処理結果が表示されます。
-- 初期設定では日本語を含む行だけが対象です。漢字だけの行も含みます。「日本語を含む行のみ」をオフにすると他の行でも有効になります。
-- パスワード欄、複数選択、長すぎる行、カーソル位置の読み書きに対応しない入力欄などでは、Saltorの移動は働きません。アプリ側のショートカットが動くことがあります。
-- 単一の選択範囲があるときは移動方向の端にカーソルを置きます。Shiftを使う範囲選択や削除操作は変更しません。
-- 再ビルドで署名が変わった場合は、アクセシビリティの許可を設定し直してください。
+- まず変換を確定してください。確定後もうまく動かない場合は、日本語入力中に変換状態を正しく判定できていない可能性があるため、英数入力に切り替えて試してください。メニューバーの「語」を開くと、直前の操作がどう処理されたかを確認できます。
+- 初期設定では、日本語を含む行だけが対象です（漢字だけの行も含まれます）。メニューの「日本語を含む行のみ」のチェックを外すと、英語だけの行などでも有効になります。
+- パスワードの入力欄、複数箇所を選択している状態、極端に長い行、カーソル位置の取得や変更に対応していない入力欄などでは、Saltorによるカーソル移動は働きません。その場合は、使っているアプリ側のショートカットがそのまま動作します。
+- テキストを1か所だけ選択している状態で操作すると、選択を解除して移動方向の端にカーソルを置きます。Shiftキーを組み合わせた範囲選択や、文字の削除操作には影響しません。
+- アプリをビルドし直して署名が変わった場合は、システム設定でアクセシビリティの許可を設定し直してください。
 
-### プライバシーと削除
+### プライバシーとアプリの削除
 
-Mac版はカーソル移動に必要なテキストをMac内で処理します。入力文を保存・送信せず、クリップボードや疑似キー送信も使いません。
+Saltorは、カーソル移動に必要な文章の解析をすべて手元のMac内で行います。入力した内容を保存したり外部へ送信したりすることはありません。また、クリップボードを使ったり、キー入力を擬似的に発生させてカーソルを動かしたりする仕組みも使っていません。
 
-削除するときは「ログイン時に起動」をオフにし、「Saltorを終了」を選びます。アクセシビリティの許可を取り消し、アプリを削除してください。
+アプリを削除するときは、Saltorのメニューから「ログイン時に起動」のチェックを外し、「Saltorを終了」を選んでください。その後、システム設定でアクセシビリティの許可を取り消し、`Saltor.app` を削除します。
 
 ## 開発
 
 ### ソースからビルド
 
-> macOSでのビルドと実際の入力欄での動作は検証中です。[macOSビルドの実行結果](https://github.com/saltor-app/saltor/actions/workflows/mac.yml)もご確認ください。
+> macOSでのビルドと実際の入力欄での動作は検証中です。[GitHub Actionsでのビルド結果](https://github.com/saltor-app/saltor/actions/workflows/mac.yml)もご確認ください。
 
-macOS 14以降、Xcode 15相当のSwift 5.9以降、[Rust](https://www.rust-lang.org/tools/install) 1.88以降（Cargoを含む）、makeが必要です。XcodeまたはCommand Line Tools（`xcode-select --install`）を用意してください。初回の依存関係の取得にはネットワークを使います。日本語の分割モデルは同梱しています。
+ビルドには、macOS 14以降、Swift 5.9以降（Xcode 15以降またはCommand Line Tools）、Cargoを含む [Rust](https://www.rust-lang.org/tools/install) 1.88以降、`make` が必要です。Command Line Tools は `xcode-select --install` でインストールできます。初回のビルドでは依存パッケージを取得するためインターネット接続が必要ですが、日本語の単語分割に使うモデルはリポジトリに含まれています。
 
 ```sh
 git clone https://github.com/saltor-app/saltor.git
@@ -80,25 +83,27 @@ make app
 open dist
 ```
 
-`dist/Saltor.app` はビルドしたMacのCPU向けです。既定ではローカル開発用のアドホック署名を使い、公証は行いません。署名IDは `make app SIGN_IDENTITY="署名ID"` で指定できます。
+生成される `dist/Saltor.app` は、ビルドを実行したMacのCPUアーキテクチャ向けになります。既定ではローカル開発用のアドホック署名でビルドされ、Appleによる公証は行われません。別の署名IDを使う場合は `make app SIGN_IDENTITY="署名ID"` のように指定してください。
 
-SwiftPM単体でのテストは先に `make library` でRustの静的ライブラリを作ります。Linuxでは `make test` で共通部分を検証できます。アクセシビリティと日本語入力の確認にはMacが必要です。
+Swift Package Manager 単体でテストを実行する場合は、あらかじめ `make library` でRustの静的ライブラリをビルドしておく必要があります。Linux環境でも `make test` で共通処理のテストを実行できますが、アクセシビリティ機能や日本語入力と組み合わせた動作確認にはMacが必要です。
 
 ### デモサイトの更新
 
-[Demo/index.html](Demo/index.html) をブラウザで開くとローカルで確認できます。横長・縦長のMP4と、それぞれのWebPポスターは同じフォルダに置きます。
+[Demo/index.html](Demo/index.html) をブラウザで開くと、手元の環境で表示や動作を確認できます。横長・縦長のMP4動画と、それぞれのサムネイル画像（WebP形式）は同じフォルダに置いてください。
 
-`main` にある `Demo/` または [Pagesワークフロー](.github/workflows/pages.yml) を更新すると、GitHub Actionsが `Demo/` の中身だけを[デモサイト](https://saltor-app.github.io/saltor/)に公開します。動画を差し替えたら、README上部のGitHub添付動画も更新してください。
+`main` ブランチの `Demo/` ディレクトリ、または [公開用のワークフロー](.github/workflows/pages.yml) を更新すると、GitHub Actionsによって `Demo/` 内のファイルだけが[デモサイト](https://saltor-app.github.io/saltor/)に公開されます。デモ動画を差し替えたときは、このREADMEの上部に埋め込んでいる動画もあわせて更新してください。
 
 <details>
-<summary>配布を準備する方へ</summary>
+<summary>リリースと配布の準備</summary>
 
-[リリース用ワークフロー](.github/workflows/release.yml)は `v0.1.0` などのタグをプッシュすると実行され、ビルドに成功すると `Saltor.app.zip` と `SHA256SUMS.txt` をGitHub Releasesに公開します。
+[リリース用のワークフロー](.github/workflows/release.yml)は `v0.1.0` などのタグをプッシュすると実行され、ビルドに成功すると `Saltor.app.zip` と `SHA256SUMS.txt` をGitHub Releasesに公開します。
 
-Homebrew用の [Cask](Casks/saltor.rb) はApple Silicon向けです。リリース後に `bash Scripts/update-cask.sh <version> <sha256>` でバージョンとSHA-256を固定し、配布用の `saltor-app/homebrew-tap` に配置する想定です。
+Homebrew Cask用の[定義ファイル](Casks/saltor.rb)はApple Silicon向けです。リリース後に `bash Scripts/update-cask.sh <version> <sha256>` を実行してバージョン番号とSHA-256ハッシュ値を更新し、配布用の `saltor-app/homebrew-tap` リポジトリに配置する想定です。
 
 </details>
 
-- [実装の構成と判断](Docs/Architecture.md)
+### 関連ドキュメント
+
+- [実装の構成](Docs/Architecture.md)
 - [Macでの受入試験](Docs/Mac-checklist.md)
 - [サードパーティのライセンス](Resources/ThirdPartyNotices.txt)
