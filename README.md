@@ -38,7 +38,17 @@ https://github.com/user-attachments/assets/fc1b560a-bd22-4bac-be9f-ca4c257f321b
 
 ## Windowsの初期設定
 
-Windows 11（x64）向けの開発版です。[ソースからビルド](#windows版のビルド)した場合は `dist\Saltor-Windows-x64\Saltor.exe` を開きます。ZIPを使う場合は、先にフォルダーごと展開してください。実行ファイルは未署名です。
+Windows 11（x64）向けの開発版です。Windows版はまだGitHub ReleasesやWinGetに公開していません。MSIと実行ファイルは未署名です。
+
+**MSIでインストール**　[ソースからビルド](#windows版のビルド)した場合は、リポジトリのルートで次のコマンドを実行します。MSIを直接ダブルクリックしてもインストールできます。
+
+```powershell
+msiexec.exe /i ".\dist\Saltor-Windows-x64.msi" /passive /norestart
+```
+
+インストール先は `%LOCALAPPDATA%\Programs\Saltor` です。現在のユーザーだけが使えます。インストールが終わったら、スタートメニューで「Saltor」を検索して開きます。更新時はトレイで「Saltor を終了」を選んでから、新しいMSIを実行してください。
+
+**ZIPで使う**　`Saltor-Windows-x64.zip` を展開し、フォルダー内の `Saltor.exe` を開きます。
 
 1. 初回起動時の「動作確認と使い方」で、IMEをオフにして <kbd>Ctrl</kbd> + <kbd>→</kbd> を押します。「私は│東京都」から「私は東京│都」まで進めば成功です。<kbd>Ctrl</kbd> + <kbd>←</kbd> で戻ります。
 2. 「トレイにしまう」で画面を閉じてもSaltorは動作します。通知領域の青いアイコンをクリックすると、直前の操作結果や設定を確認できます。見当たらない場合は隠れているアイコンを表示してください。
@@ -57,7 +67,7 @@ Windows 11（x64）向けの開発版です。[ソースからビルド](#window
 
 Windowsの標準入力欄（Edit・Rich Edit）と、UI Automationで選択範囲を取得・変更できる一部の入力欄に対応します。パスワード欄、読み取り専用、長すぎる行、変換中や変換状態を確認できない場合などは標準操作を優先します。IMEをオンにしたまま動かない場合は、変換を確定してIMEをオフにしてください。アプリごとの確認項目は[Windowsでの受入試験](Docs/Windows-checklist.md)にあります。
 
-解析はPC内で行います。入力内容の保存や外部送信、クリップボードの使用、キー入力の再送は行いません。削除する場合は「サインイン時に起動」をオフにし、「Saltor を終了」を選んで展開先のフォルダーを削除します。ユーザーごとの設定は `HKEY_CURRENT_USER\Software\Saltor` に残ります。
+解析はPC内で行います。入力内容の保存や外部送信、クリップボードの使用、キー入力の再送は行いません。削除する場合は「サインイン時に起動」をオフにし、「Saltor を終了」を選びます。MSI版はWindowsの「設定」→「アプリ」→「インストールされているアプリ」でSaltorをアンインストールします。ZIP版は展開先のフォルダーを削除します。ユーザーごとの設定は `HKEY_CURRENT_USER\Software\Saltor` に残ります。
 
 ## Macの初期設定
 
@@ -100,11 +110,25 @@ Saltorは、カーソル移動に必要な文章の解析をすべて手元のMa
 Windows 11（x64）、Visual Studio 2022 Build Toolsの「C++ によるデスクトップ開発」（MSVC x64とWindows 11 SDK）、[Rust](https://www.rust-lang.org/tools/install) 1.88以降のMSVC版、PowerShellを使います。初回はCargoの依存パッケージをダウンロードします。リポジトリのルートで実行してください。
 
 ```powershell
-.\Scripts\build-windows.ps1 -Test
-.\dist\Saltor-Windows-x64\Saltor.exe
+.\Scripts\build-windows.ps1 -Test -Installer
 ```
 
-`-Test` でRustのテストとWindows版のテストを実行し、成功後にアプリとライセンスを `dist\Saltor-Windows-x64.zip` にまとめます。ビルドだけなら `-Test` を省略できます。[Windows用ワークフロー](.github/workflows/windows.yml)も同じスクリプトを使用します。
+`-Test` でRustとWindows版のテストを実行します。`-Installer` を付けると初回にNuGetからWiXを取得し、SHA-256を照合してからMSIを作成します。ZIPだけ必要な場合は `-Installer` を省略できます。[Windows用ワークフロー](.github/workflows/windows.yml)はMSIを検証し、`dist` 内のMSI・ZIP・`SHA256SUMS-Windows.txt` をビルド成果物として保存します。
+
+<details>
+<summary>配布担当者向け — Windows版の公開後に使えるコマンド</summary>
+
+最新の正式リリースに上記3ファイルを添付すると、次のコマンドでダウンロードできます。Windows版が未公開の間は使えません。
+
+```powershell
+curl.exe -fL https://github.com/saltor-app/saltor/releases/latest/download/Saltor-Windows-x64.msi -o Saltor-Windows-x64.msi
+if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+Get-FileHash .\Saltor-Windows-x64.msi -Algorithm SHA256
+```
+
+リリースの `SHA256SUMS-Windows.txt` と一致することを確認し、ダウンロードしたフォルダーで `msiexec.exe /i ".\Saltor-Windows-x64.msi" /passive /norestart` を実行します。
+
+</details>
 
 ### Mac版のビルド
 

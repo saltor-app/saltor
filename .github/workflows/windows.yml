@@ -12,9 +12,12 @@ jobs:
           persist-credentials: false
       - name: Test and package Saltor for Windows x64
         shell: pwsh
-        run: ./Scripts/build-windows.ps1 -Test
+        run: ./Scripts/build-windows.ps1 -Test -Installer
       - uses: actions/upload-artifact@v4
         with:
           name: Saltor-Windows-x64
-          path: dist/Saltor-Windows-x64.zip
+          path: |
+            dist/Saltor-Windows-x64.msi
+            dist/Saltor-Windows-x64.zip
+            dist/SHA256SUMS-Windows.txt
           if-no-files-found: error

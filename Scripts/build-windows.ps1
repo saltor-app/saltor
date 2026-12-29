@@ -1,6 +1,6 @@
 # Run from PowerShell on x64 Windows. No IDE, out-of-tree package manager or admin rights needed.
 [CmdletBinding()]
-param([switch]$Test)
+param([switch]$Test, [switch]$Installer)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -11,6 +11,32 @@ $target = 'x86_64-pc-windows-msvc'
 function Invoke-BuildTool($Program, [string[]]$Arguments) {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program failed ($LASTEXITCODE)" }
+}
+
+function New-WindowsInstaller {
+    # Use the .NET Framework build of WiX locally, without installing an SDK.
+    $sdk = 'wixtoolset.sdk.5.0.2'
+    $archive = "$build\$sdk.zip"
+    if (!(Test-Path -LiteralPath $archive)) {
+        Invoke-BuildTool curl.exe @('-fsSL', "https://api.nuget.org/v3-flatcontainer/wixtoolset.sdk/5.0.2/$sdk.nupkg",
+            '-o', "$archive.part")
+        Move-Item -LiteralPath "$archive.part" -Destination $archive
+    }
+    if ((Get-FileHash -LiteralPath $archive).Hash -ne 'e0f1f6003babb38772e5791b0f41705dd324c74dced9da5f6e67d20a411867d8') {
+        throw "Unexpected WiX SDK checksum. Check the cached archive at $archive"
+    }
+    $tools = New-Item -ItemType Directory -Force "$build\$sdk"
+    Invoke-BuildTool tar.exe @('-xf', $archive, '-C', $tools.FullName, 'tools/net472')
+    $wix = Join-Path $tools.FullName 'tools\net472\x64\wix.exe'
+    $version = (Get-Item "$build\Saltor.exe").VersionInfo.ProductVersion
+    Invoke-BuildTool $wix @('build', '-nologo', '-arch', 'x64', '-d', "Version=$version", '-b', "$root\Resources",
+        '-pdbtype', 'none', '-o', 'Saltor.msi', "$root\Windows\Saltor.wxs")
+    if ($Test) {
+        # Same-version rebuilds replace prior builds (ICE61). Installation is per-user only (ICE91).
+        Invoke-BuildTool $wix @('msi', 'validate', '-nologo', '-sice', 'ICE61', '-sice', 'ICE91', 'Saltor.msi')
+    }
+    Copy-Item -LiteralPath 'Saltor.msi' -Destination "$dist.msi" -Force
+    Write-Host "Created $dist.msi"
 }
 
 function Write-Fixtures {
@@ -102,6 +128,14 @@ try {
     Copy-Item -LiteralPath $files -Destination $dist -Force
     Compress-Archive -LiteralPath $files -DestinationPath "$dist.zip" -Force
     Write-Host "Created $dist.zip"
+    if ($Installer) {
+        New-WindowsInstaller
+        $checksums = foreach ($file in "$dist.msi", "$dist.zip") {
+            $hash = (Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path -Leaf $file)"
+        }
+        Set-Content -LiteralPath "$root\dist\SHA256SUMS-Windows.txt" -Value $checksums -Encoding ASCII
+    }
 } finally {
     $env:RUSTFLAGS = $oldFlags
     Pop-Location

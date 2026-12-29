@@ -1,0 +1,35 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Saltor" Manufacturer="Saltor" Version="$(var.Version)" Scope="perUser"
+           UpgradeCode="B3E0BF9D-552F-495A-A701-FEED4D412125" InstallerVersion="500">
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Saltor is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Saltor.ico" SourceFile="Saltor.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Saltor.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/saltor-app/saltor" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Saltor">
+          <Component Id="App" Guid="9596B11D-5D50-4889-89D7-E895C986D2BC">
+            <RegistryValue Root="HKCU" Key="Software\Saltor\Installer" Name="Version"
+                           Type="string" Value="[ProductVersion]" KeyPath="yes" />
+            <File Id="SaltorExe" Source="Saltor.exe" />
+            <File Source="Model-LICENSE.txt" />
+            <File Source="Vaporetto-LICENSE.txt" />
+            <File Source="ThirdPartyNotices.txt" />
+            <Shortcut Id="SaltorShortcut" Directory="ProgramMenuFolder" Name="Saltor"
+                      Target="[#SaltorExe]" WorkingDirectory="INSTALLFOLDER" Icon="Saltor.ico" />
+            <RemoveFolder Id="RemoveSaltor" On="uninstall" />
+            <RemoveFolder Id="RemoveEmptyPrograms" Directory="UserPrograms" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Saltor" Title="Saltor">
+      <ComponentRef Id="App" />
+    </Feature>
+  </Package>
+</Wix>
