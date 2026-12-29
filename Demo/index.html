@@ -238,6 +238,43 @@
   }
   .s-mac a { color: #0066cc; text-underline-offset: 0.2em; }
   .s-mac a:hover { color: #004e9b; }
+  .s-command {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.875rem;
+    margin: 1.25rem auto;
+    padding: 0.75rem 0.875rem 0.75rem 1.125rem;
+    border-radius: 1rem;
+    background: #eff8ff;
+    text-align: left;
+    text-wrap: wrap;
+  }
+  .s-command code {
+    font: 0.875rem/1.6 "SF Mono", ui-monospace, monospace;
+    color: #10263a;
+    user-select: all;
+    -webkit-user-select: all;
+    overflow-wrap: anywhere;
+  }
+  .s-command button {
+    flex: none;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.5rem 0.875rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--s-blue);
+    color: #fff;
+  }
+  .s-command button:hover { background: #0066cc; }
+  @media (max-width: 26rem) {
+    .s-command { flex-direction: column; text-align: center; padding: 1rem; }
+    .s-command code { font-size: 0.8125rem; }
+  }
 
   kbd {
     display: inline-flex;
@@ -774,13 +811,37 @@
   </section>
 
   <section class="s-mac" id="install">
-    <h2>Macで使う</h2>
-    <p>SaltorはmacOS 14以降向けに開発中のメニューバーアプリです。<br>配布の準備が整うまでは、このページで単語ごとの移動を試せます。</p>
-    <a href="https://github.com/saltor-app/saltor#macの初期設定">初期設定とビルド手順をGitHubで見る</a>
+    <h2>Homebrewでインストール</h2>
+    <p>Apple Silicon搭載のMac、macOS 14以降に対応。<br><a href="https://brew.sh/ja/">Homebrew</a>をお使いの方は、ターミナルで次のコマンドを実行してください。</p>
+    <div class="s-command">
+      <code id="installCommand">brew install --cask saltor-app/tap/saltor</code>
+      <button type="button" id="copyInstall" aria-live="polite" hidden>コピー</button>
+    </div>
+    <p>インストール後は「アプリケーション」からSaltorを開き、アクセシビリティの許可をオンにします。<br>Appleの公証を受けていないため、初回起動時に確認が必要な場合があります。</p>
+    <a href="https://github.com/saltor-app/saltor#macの初期設定">初回起動と設定の手順を見る</a>
   </section>
 </div>
 
 <script>
+(() => {
+  const command = document.getElementById("installCommand");
+  const copy = document.getElementById("copyInstall");
+  if (!navigator.clipboard?.writeText) return;
+  copy.hidden = false;
+  let reset;
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(command.textContent);
+      copy.textContent = "コピー済み";
+    } catch {
+      window.getSelection()?.selectAllChildren(command);
+      copy.textContent = "手動でコピー";
+    }
+    clearTimeout(reset);
+    reset = setTimeout(() => { copy.textContent = "コピー"; }, 2400);
+  });
+})();
+
 (() => {
   const film = document.getElementById("demoFilm");
   const toggle = document.getElementById("filmToggle");

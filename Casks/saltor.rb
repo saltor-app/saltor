@@ -1,6 +1,6 @@
 cask "saltor" do
   version "0.1.0"
-  sha256 :no_check
+  sha256 "94b7568180347990baea7540facee7b985a27c5f8f0e52ca73c6db37bf7c6bc7"
 
   url "https://github.com/saltor-app/saltor/releases/download/v#{version}/Saltor.app.zip"
   name "Saltor"
