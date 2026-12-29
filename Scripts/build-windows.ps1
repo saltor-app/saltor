@@ -94,7 +94,7 @@ $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.
 if (!$vs) { throw 'Install Visual Studio Build Tools with Desktop development with C++.' }
 & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
 
-if ((Get-FileHash "$root\Segmenter\model.bin").Hash -ne '8fce60d70ed9b124b9983336b2b5ad6b5b0897f854b047f609c9ab27389dc5ec') {
+if ((Get-FileHash "$root\Segmenter\model.bin").Hash -ne 'dcfe1bfebc4b654ede8188150f43af25e224ef3bc47b1fa5210126172c8fcf2e') {
     throw 'Model checksum mismatch'
 }
 New-Item -ItemType Directory -Force $build, $dist | Out-Null

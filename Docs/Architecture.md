@@ -39,7 +39,7 @@
 
 ## モデルの管理
 
-[公式配布 v0.5.0](https://github.com/daac-tools/vaporetto-models/releases/tag/v0.5.0) の bccwj-suw_c0.1 を展開した134,839バイトのモデルを使用します。Vaporetto 0.6.5と組み合わせ、変換不要の形式で固定しました。現行の新しい形式へ更新するときは[公式手順](https://github.com/daac-tools/vaporetto)で変換し、Makefileのチェックサムを更新して回帰試験を実行してください。モデルはRustのinclude_bytes!で静的に組み込みます。
+[公式配布 v0.5.0](https://github.com/daac-tools/vaporetto-models/releases/tag/v0.5.0) の辞書なし短単位モデル Middle（`bccwj-suw_c0.5`、展開後535,765バイト）を使用します。Vaporetto 0.6.5と組み合わせ、変換不要の形式で固定しました。現行の新しい形式へ更新するときは[公式手順](https://github.com/daac-tools/vaporetto)で変換し、各OSのビルドスクリプトにあるチェックサムを更新して回帰試験を実行してください。モデルはRustのinclude_bytes!で静的に組み込みます。
 
 分割は短単位の予測であり、辞書による解析と同じ結果は保証しません。開発用の24文では「すもももももももものうち」に既知の差があります。Testsのsegmentation.txtは分割の試験、navigation.jsonは位置の試験です。後者のchecksは選択開始・長さ・左の期待位置・右の期待位置の順で、単位はUTF-16です。
 
