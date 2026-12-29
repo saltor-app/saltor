@@ -87,15 +87,25 @@ void navigation() {
 void routing() {
     static_assert(std::atomic<Settings>::is_always_lock_free);
     Settings s;
-    CHECK(s.matches(true, false, false, false));
-    CHECK(!s.matches(true, false, true, false));
-    CHECK(!s.matches(true, false, false, true));
-    CHECK(!s.matches(false, true, false, false));
-    s.alt = true;
-    CHECK(!s.matches(true, false, false, false));
-    CHECK(s.matches(true, true, false, false));
-    s.enabled = false;
-    CHECK(!s.matches(true, true, false, false));
+    CHECK(s.modifiers == MOD_CONTROL);
+    CHECK(shortcutModifiers(0, false) == MOD_CONTROL);
+    CHECK(shortcutModifiers(0, true) == (MOD_CONTROL | MOD_ALT));
+    CHECK(shortcutModifiers(0x10001, false) == MOD_CONTROL);
+    for (WORD mask = 1; mask <= modifierMask; ++mask) {
+        s.modifiers = shortcutModifiers(mask, true);
+        CHECK(s.modifiers == mask);
+        s.enabled = true;
+        for (WORD held = 0; held <= modifierMask; ++held)
+            CHECK(s.matches(held) == (held == mask));
+        s.enabled = false;
+        CHECK(!s.matches(mask));
+    }
+    Press recording;
+    CHECK(recording.capture());
+    CHECK(!recording.capture());
+    CHECK(recording.down(true, [](bool) { CHECK(false); return Status::moved; }));
+    CHECK(recording.up());
+    CHECK(!recording.up());
     Press key;
     int count = 0;
     auto move = [&](bool repeat) {

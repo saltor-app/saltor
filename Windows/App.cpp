@@ -10,17 +10,17 @@ constexpr wchar_t prefs[] = L"Software\\Saltor";
 constexpr wchar_t runKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t sample[] = L"私は東京都に住んでいます。";
 constexpr UINT trayEvent = WM_APP + 1;
-enum Menu { pauseResume = 201, japanese, ctrl, ctrlAlt, help, login, quit };
+enum Menu { pauseResume = 201, japanese, editShortcut, help, login, quit };
 
 struct UniqueHandle {
     HANDLE value = nullptr;
     ~UniqueHandle() { if (value) CloseHandle(value); }
 };
 
-bool option(const wchar_t* name, bool fallback) {
+DWORD option(const wchar_t* name, DWORD fallback) {
     DWORD value = 0, bytes = sizeof(value);
     return RegGetValueW(HKEY_CURRENT_USER, prefs, name, RRF_RT_REG_DWORD, nullptr, &value, &bytes)
-        == ERROR_SUCCESS ? value != 0 : fallback;
+        == ERROR_SUCCESS ? value : fallback;
 }
 
 bool save(const wchar_t* name, DWORD value) {
@@ -74,15 +74,84 @@ const wchar_t* message(Status status) {
     return L"";
 }
 
+constexpr struct { int id; WORD mask; const wchar_t* name; } modifiers[] = {
+    {IDC_CTRL, MOD_CONTROL, L"Ctrl"}, {IDC_ALT, MOD_ALT, L"左 Alt"},
+    {IDC_SHIFT, MOD_SHIFT, L"Shift"}, {IDC_WIN, MOD_WIN, L"Win"}
+};
+
+std::wstring shortcutName(WORD mask) {
+    std::wstring text;
+    for (auto key : modifiers) {
+        if (!(mask & key.mask)) continue;
+        if (!text.empty()) text += L" + ";
+        text += key.name;
+    }
+    return text;
+}
+
+void preview(HWND dlg, WORD mask) {
+    for (auto key : modifiers)
+        CheckDlgButton(dlg, key.id, mask & key.mask ? BST_CHECKED : BST_UNCHECKED);
+    const auto label = mask ? shortcutName(mask) + L" + ← / →" : L"キーを1つ以上選んでください";
+    SetDlgItemTextW(dlg, IDC_PREVIEW, label.c_str());
+    EnableWindow(GetDlgItem(dlg, IDOK), mask != 0);
+    std::wstring note;
+    if (mask & MOD_SHIFT) note = L"この組み合わせでは範囲選択の代わりに単語移動します。\n";
+    if (mask & MOD_WIN) note += L"Windows の標準操作が優先されることがあります。";
+    else if (mask & MOD_ALT) note += L"アプリの操作と競合することがあります。右 Alt は対象外です。";
+    else if (!(mask & MOD_SHIFT)) note = L"既定のショートカットは Ctrl + ← / → です。";
+    SetDlgItemTextW(dlg, IDC_WARNING, note.c_str());
+}
+
+WORD checkedKeys(HWND dlg) {
+    WORD mask = 0;
+    for (auto key : modifiers)
+        if (IsDlgButtonChecked(dlg, key.id) == BST_CHECKED) mask |= key.mask;
+    return mask;
+}
+
 struct App {
     Keyboard keyboard;
-    Settings settings{option(L"Enabled", true), option(L"JapaneseOnly", true), option(L"Alt", false)};
+    Settings settings{option(L"Enabled", true) != 0, option(L"JapaneseOnly", true) != 0,
+        shortcutModifiers(option(L"Modifiers", 0), option(L"Alt", false) != 0)};
     NOTIFYICONDATAW icon{sizeof(icon)};
     UINT taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     HFONT title = nullptr, example = nullptr;
     HICON smallIcon = nullptr, bigIcon = nullptr;
     HWND window = nullptr;
     bool iconAdded = false;
+
+    static INT_PTR CALLBACK shortcutDialog(HWND dlg, UINT msg, WPARAM w, LPARAM l) {
+        switch (msg) {
+        case WM_INITDIALOG: {
+            auto app = reinterpret_cast<App*>(l);
+            preview(dlg, app->settings.modifiers);
+            app->keyboard.setEditor(dlg);
+            return TRUE;
+        }
+        case Keyboard::shortcutCaptured:
+            preview(dlg, static_cast<WORD>(w));
+            return TRUE;
+        case WM_COMMAND:
+            switch (LOWORD(w)) {
+            case IDOK:
+                if (auto mask = checkedKeys(dlg)) EndDialog(dlg, mask);
+                return TRUE;
+            case IDCANCEL: EndDialog(dlg, 0); return TRUE;
+            case IDC_DEFAULTS: preview(dlg, MOD_CONTROL); return TRUE;
+            case IDC_CTRL: case IDC_ALT: case IDC_SHIFT: case IDC_WIN:
+                preview(dlg, checkedKeys(dlg));
+                return TRUE;
+            }
+        }
+        return FALSE;
+    }
+
+    void updateTip() {
+        const std::wstring tip = settings.enabled ?
+            L"Saltor — " + shortcutName(settings.modifiers) + L" + ← / →" : L"Saltor — 一時停止中";
+        wcscpy_s(icon.szTip, tip.c_str());
+    }
 
     void updateIcons() {
         const UINT dpi = GetDpiForWindow(window);
@@ -106,16 +175,14 @@ struct App {
     }
 
     void refresh() {
-        const wchar_t* shortcut = settings.alt ? L"Ctrl + 左 Alt" : L"Ctrl";
-        const std::wstring hint = L"「東京」の前で " + std::wstring(shortcut) + L" + → を押してみましょう。";
+        const auto hint = L"「東京」の前で " + shortcutName(settings.modifiers) + L" + → を押してください。";
         SetDlgItemTextW(window, IDC_HINT, hint.c_str());
         SetDlgItemTextW(window, IDC_STATUS, settings.enabled ?
             L"Saltor は動作中です。設定はタスクトレイから変更できます。" :
             L"一時停止中です。タスクトレイから「再開」を選んでください。");
         if (!iconAdded) return;
         icon.uFlags = NIF_TIP | NIF_SHOWTIP;
-        wcscpy_s(icon.szTip, settings.enabled ?
-            (settings.alt ? L"Saltor — Ctrl + 左 Alt + ← / →" : L"Saltor — Ctrl + ← / →") : L"Saltor — 一時停止中");
+        updateTip();
         Shell_NotifyIconW(NIM_MODIFY, &icon);
     }
 
@@ -125,8 +192,7 @@ struct App {
         icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
         icon.uCallbackMessage = trayEvent;
         icon.hIcon = smallIcon ? smallIcon : LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_SALTOR));
-        wcscpy_s(icon.szTip, settings.enabled ?
-            (settings.alt ? L"Saltor — Ctrl + 左 Alt + ← / →" : L"Saltor — Ctrl + ← / →") : L"Saltor — 一時停止中");
+        updateTip();
         if (!Shell_NotifyIconW(NIM_ADD, &icon)) return false;
         iconAdded = true;
         icon.uVersion = NOTIFYICON_VERSION_4;
@@ -185,9 +251,8 @@ struct App {
         AppendMenuW(popup, MF_STRING, pauseResume, settings.enabled ? L"一時停止" : L"再開");
         AppendMenuW(popup, settings.japaneseOnly ? MF_CHECKED : MF_STRING, japanese, L"日本語を含む行のみ");
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(popup, MF_STRING, ctrl, L"Ctrl + ← / →");
-        AppendMenuW(popup, MF_STRING, ctrlAlt, L"Ctrl + 左 Alt + ← / →");
-        CheckMenuRadioItem(popup, ctrl, ctrlAlt, settings.alt ? ctrlAlt : ctrl, MF_BYCOMMAND);
+        const auto label = L"ショートカットを変更…\t" + shortcutName(settings.modifiers) + L" + ← / →";
+        AppendMenuW(popup, MF_STRING, editShortcut, label.c_str());
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(popup, MF_STRING, help, L"動作確認と使い方…");
         AppendMenuW(popup, autoStart() ? MF_CHECKED : MF_STRING, login, L"サインイン時に起動");
@@ -202,8 +267,19 @@ struct App {
         switch (command) {
         case pauseResume: saved = save(L"Enabled", settings.enabled = !settings.enabled); break;
         case japanese: saved = save(L"JapaneseOnly", settings.japaneseOnly = !settings.japaneseOnly); break;
-        case ctrl:
-        case ctrlAlt: saved = save(L"Alt", settings.alt = command == ctrlAlt); break;
+        case editShortcut: {
+            const auto mask = DialogBoxParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_SHORTCUT),
+                window, shortcutDialog, reinterpret_cast<LPARAM>(this));
+            keyboard.setEditor(nullptr);
+            if (mask == 0) return;
+            if (mask == -1) {
+                MessageBoxW(window, L"設定画面を開けませんでした。", L"Saltor", MB_ICONWARNING);
+                return;
+            }
+            saved = save(L"Modifiers", static_cast<DWORD>(mask));
+            if (saved) settings.modifiers = static_cast<WORD>(mask);
+            break;
+        }
         case help: show(); return;
         case login: saved = toggleAutoStart(); break;
         case quit: DestroyWindow(window); return;
@@ -233,7 +309,8 @@ INT_PTR CALLBACK dialog(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     }
     switch (msg) {
     case trayEvent:
-        if (LOWORD(l) == WM_CONTEXTMENU || LOWORD(l) == NIN_SELECT || LOWORD(l) == NIN_KEYSELECT)
+        if (IsWindowEnabled(hwnd) &&
+            (LOWORD(l) == WM_CONTEXTMENU || LOWORD(l) == NIN_SELECT || LOWORD(l) == NIN_KEYSELECT))
             app->menu({GET_X_LPARAM(w), GET_Y_LPARAM(w)});
         return TRUE;
     case WM_DPICHANGED:

@@ -5,6 +5,16 @@ namespace saltor {
 namespace {
 thread_local Keyboard* active;
 bool held(int vk) noexcept { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+WORD heldModifiers() noexcept {
+    if (held(VK_RMENU)) return 0; // AltGr can synthesize Ctrl + Alt.
+    WORD mask = 0;
+    if (held(VK_CONTROL)) mask |= MOD_CONTROL;
+    if (held(VK_LMENU)) mask |= MOD_ALT;
+    if (held(VK_SHIFT)) mask |= MOD_SHIFT;
+    if (held(VK_LWIN) || held(VK_RWIN)) mask |= MOD_WIN;
+    return mask;
+}
 }
 
 bool Keyboard::start(Settings initial) {
@@ -94,12 +104,18 @@ bool Keyboard::handle(Direction d, bool up) {
         wake.notify_one();
         return true;
     }
+    if (HWND dialog = editor.load(); dialog && GetForegroundWindow() == dialog) {
+        const WORD modifiers = heldModifiers();
+        if (modifiers && key.capture()) {
+            PostMessageW(dialog, shortcutCaptured, modifiers, 0);
+            return true;
+        }
+        return key.down(false, [](bool) { return Status::skipped; });
+    }
     Settings config{};
     return key.down([&] {
         config = settings.load(std::memory_order_relaxed);
-        return config.enabled && held(VK_CONTROL)
-            && config.matches(true, held(VK_MENU), held(VK_SHIFT), held(VK_LWIN) || held(VK_RWIN))
-            && !held(VK_RMENU); // Leave AltGr alone.
+        return config.enabled && config.matches(heldModifiers());
     }, [&](bool repeat) {
         const auto outcome = move(d, config.japaneseOnly, repeat);
         status.store(outcome, std::memory_order_relaxed);

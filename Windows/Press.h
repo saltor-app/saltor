@@ -4,21 +4,33 @@
 #include <type_traits>
 
 namespace saltor {
+constexpr DWORD modifierMask = MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_WIN;
+
+constexpr WORD shortcutModifiers(DWORD saved, bool legacyAlt) noexcept {
+    if (saved && !(saved & ~modifierMask)) return static_cast<WORD>(saved);
+    return legacyAlt ? MOD_CONTROL | MOD_ALT : MOD_CONTROL;
+}
+
 struct Settings {
     bool enabled = true;
     bool japaneseOnly = true;
-    bool alt = false;
-    bool reserved = false; // Keep sizeof(Settings) == 4 so std::atomic<Settings> is lock-free.
-    constexpr bool matches(bool ctrlDown, bool altDown, bool shiftDown, bool winDown) const noexcept {
-        return enabled && ctrlDown && alt == altDown && !shiftDown && !winDown;
+    WORD modifiers = MOD_CONTROL;
+    constexpr bool matches(WORD held) const noexcept {
+        return enabled && held && held == modifiers;
     }
 };
 static_assert(std::atomic<Settings>::is_always_lock_free);
 
-// An arrow's first keydown owns its repeats and keyup, even if Ctrl is released.
+// An arrow's first keydown owns its repeats and keyup, even if modifiers change.
 class Press {
     enum class State { idle, passing, moving, stopped } state = State::idle;
 public:
+    bool capture() noexcept {
+        if (state != State::idle) return false;
+        state = State::stopped;
+        return true;
+    }
+
     template<class Match, class Move>
     bool down(Match&& matches, Move&& move) {
         if (state == State::passing) return false;
