@@ -11,6 +11,11 @@ version="${1#v}"
 sha="$2"
 cask="Casks/saltor.rb"
 
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Invalid version: $version" >&2
+    exit 1
+fi
+
 if [[ ! "$sha" =~ ^[0-9a-fA-F]{64}$ ]]; then
     echo "Invalid SHA-256 checksum: $sha" >&2
     exit 1

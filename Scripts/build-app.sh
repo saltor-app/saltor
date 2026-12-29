@@ -11,6 +11,10 @@ app="dist/Saltor.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin/Saltor" "$app/Contents/MacOS/Saltor"
 cp Resources/Info.plist "$app/Contents/"
+if [[ -n "${RELEASE_VERSION:-}" ]]; then
+    [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $RELEASE_VERSION" "$app/Contents/Info.plist"
+fi
 cp Resources/*.txt "$app/Contents/Resources/"
 if [[ -f Resources/AppIcon.png ]]; then
     iconset="$(mktemp -d)/AppIcon.iconset"

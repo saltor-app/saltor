@@ -11,6 +11,8 @@
   &nbsp; · &nbsp;
   <a href="https://saltor-app.github.io/saltor/#demo">ブラウザで試す</a>
   &nbsp; · &nbsp;
+  <a href="#homebrewでインストール">インストール</a>
+  &nbsp; · &nbsp;
   <a href="#macの初期設定">Macの初期設定</a>
   &nbsp; · &nbsp;
   <a href="#windowsの初期設定">Windowsの初期設定</a>
@@ -69,12 +71,22 @@ Windowsの標準入力欄（Edit・Rich Edit）と、UI Automationで選択範�
 
 解析はPC内で行います。入力内容の保存や外部送信、クリップボードの使用、キー入力の再送は行いません。削除する場合は「サインイン時に起動」をオフにし、「Saltor を終了」を選びます。MSI版はWindowsの「設定」→「アプリ」→「インストールされているアプリ」でSaltorをアンインストールします。ZIP版は展開先のフォルダーを削除します。ユーザーごとの設定は `HKEY_CURRENT_USER\Software\Saltor` に残ります。
 
+## Homebrewでインストール
+
+**Apple Silicon搭載のMac、macOS 14（Sonoma）以降** に対応しています。[Homebrew](https://brew.sh/ja/) をインストール済みのMacで、ターミナルを開いて次のコマンドを実行してください。
+
+```sh
+brew install --cask saltor-app/tap/saltor
+```
+
+[SaltorのHomebrew Cask](https://github.com/saltor-app/homebrew-tap/blob/main/Casks/saltor.rb) が[リリースのZIP](https://github.com/saltor-app/saltor/releases/latest)をダウンロードし、SHA-256を照合して「アプリケーション」にインストールします。
+
 ## Macの初期設定
 
-SaltorはmacOS 14（Sonoma）以降に対応したメニューバーアプリです。現在は開発中のため、[リリースページ](https://github.com/saltor-app/saltor/releases)での配布やHomebrewによるインストールは準備中です。ソースコードから `Saltor.app` をビルドした場合は、以下の手順で設定してください。
+配布版はアドホック署名で、Appleの公証は受けていません。初回起動時に開発元を確認できないと表示された場合は、入手元を信頼できることを確認したうえで「システム設定」→「プライバシーとセキュリティ」からSaltorの「このまま開く」を選びます。[Appleの案内](https://support.apple.com/ja-jp/guide/mac-help/mh40616/mac)もご確認ください。
 
 1. **アプリを起動する**  
-   `Saltor.app` を「アプリケーション」フォルダに移して開きます。
+   「アプリケーション」の `Saltor.app` を開きます。ターミナルでは `open -a Saltor` でも起動できます。
 2. **アクセシビリティを許可する**  
    メニューバーに表示される「語!」をクリックし、「アクセシビリティ設定を開く…」を選びます。「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」で **Saltor** をオンにします。メニューバーの表示が「語」に変わらなければ、アプリを再起動してください。
 3. **動作を確認する**  
@@ -97,11 +109,18 @@ SaltorはmacOS 14（Sonoma）以降に対応したメニューバーアプリで
 - テキストを1か所だけ選択している状態で操作すると、選択を解除して移動方向の端にカーソルを置きます。Shiftキーを組み合わせた範囲選択や、文字の削除操作には影響しません。
 - アプリをビルドし直して署名が変わった場合は、システム設定でアクセシビリティの許可を設定し直してください。
 
-### プライバシーとアプリの削除
+### プライバシー
 
 Saltorは、カーソル移動に必要な文章の解析をすべて手元のMac内で行います。入力した内容を保存したり外部へ送信したりすることはありません。また、クリップボードを使ったり、キー入力を擬似的に発生させてカーソルを動かしたりする仕組みも使っていません。
 
-アプリを削除するときは、Saltorのメニューから「ログイン時に起動」のチェックを外し、「Saltorを終了」を選んでください。その後、システム設定でアクセシビリティの許可を取り消し、`Saltor.app` を削除します。
+### 更新と削除
+
+いずれもメニューバーから「Saltorを終了」を選んでから実行します。削除する場合は、終了前に「ログイン時に起動」をオフにし、終了後にアクセシビリティの許可を取り消してください。
+
+| 操作 | コマンド |
+| --- | --- |
+| 更新 | `brew upgrade --cask saltor-app/tap/saltor` |
+| 削除 | `brew uninstall --cask saltor` |
 
 ## 開発
 
@@ -132,7 +151,7 @@ Get-FileHash .\Saltor-Windows-x64.msi -Algorithm SHA256
 
 ### Mac版のビルド
 
-> macOSでのビルドと実際の入力欄での動作は検証中です。[GitHub Actionsでのビルド結果](https://github.com/saltor-app/saltor/actions/workflows/mac.yml)もご確認ください。
+GitHub Actionsで[macOSのビルドとテスト](https://github.com/saltor-app/saltor/actions/workflows/mac.yml)および[Homebrewからのインストールと削除](https://github.com/saltor-app/homebrew-tap/actions/workflows/install.yml)を確認できます。各アプリの入力欄や日本語IMEでの動作は、[Macでの受入試験](Docs/Mac-checklist.md)を参照してください。
 
 ビルドには、macOS 14以降、Swift 5.9以降（Xcode 15以降またはCommand Line Tools）、Cargoを含む [Rust](https://www.rust-lang.org/tools/install) 1.88以降、`make` が必要です。Command Line Tools は `xcode-select --install` でインストールできます。初回のビルドでは依存パッケージを取得するためインターネット接続が必要ですが、日本語の単語分割に使うモデルはリポジトリに含まれています。
 
@@ -159,7 +178,7 @@ Swift Package Manager 単体でテストを実行する場合は、あらかじ�
 
 [リリース用のワークフロー](.github/workflows/release.yml)は `v0.1.0` などのタグをプッシュすると実行され、ビルドに成功すると `Saltor.app.zip` と `SHA256SUMS.txt` をGitHub Releasesに公開します。
 
-Homebrew Cask用の[定義ファイル](Casks/saltor.rb)はApple Silicon向けです。リリース後に `bash Scripts/update-cask.sh <version> <sha256>` を実行してバージョン番号とSHA-256ハッシュ値を更新し、配布用の `saltor-app/homebrew-tap` リポジトリに配置する想定です。
+リリース後に公開されたZIPのSHA-256を `SHA256SUMS.txt` と照合し、`bash Scripts/update-cask.sh <version> <sha256>` で [Caskの定義](Casks/saltor.rb) を更新します。同じファイルを [saltor-app/homebrew-tap](https://github.com/saltor-app/homebrew-tap) の `Casks/saltor.rb` にも反映し、インストールテストの結果を確認してください。
 
 </details>
 
