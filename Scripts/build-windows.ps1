@@ -1,0 +1,108 @@
+# Run from PowerShell on x64 Windows. No IDE, out-of-tree package manager or admin rights needed.
+[CmdletBinding()]
+param([switch]$Test)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$build = Join-Path $root '.build\windows'
+$dist = Join-Path $root 'dist\Saltor-Windows-x64'
+$target = 'x86_64-pc-windows-msvc'
+
+function Invoke-BuildTool($Program, [string[]]$Arguments) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program failed ($LASTEXITCODE)" }
+}
+
+function Write-Fixtures {
+    $fixtures = "$root\Tests\NavigationTests\Fixtures"
+    $cases = Get-Content "$fixtures\navigation.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    $lines = foreach ($case in $cases) {
+        $text = ConvertTo-Json -InputObject $case.text -Compress
+        "stops(L$text, {" + ($case.stops -join ',') + '});'
+        foreach ($check in $case.checks) {
+            "check(L$text, " + ($check -join ',') + ');'
+        }
+    }
+    $lines += foreach ($row in [IO.File]::ReadAllLines("$fixtures\segmentation.txt")) {
+        if ($row) { 'segment(L' + (ConvertTo-Json -InputObject $row -Compress) + ');' }
+    }
+    Set-Content -Path 'Fixtures.inc' -Value $lines -Encoding UTF8
+}
+
+function Write-AppIcon {
+    Add-Type -AssemblyName System.Drawing
+    $image = [Drawing.Image]::FromFile("$root\Resources\AppIcon.png")
+    $writer = [IO.BinaryWriter]::new([IO.File]::Create("$build\Saltor.ico"))
+    try {
+        # ICO directory followed by one PNG for each display scale.
+        $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
+        $writer.Write([uint16]0)
+        $writer.Write([uint16]1)
+        $writer.Write([uint16]$sizes.Count)
+        $offset = 6 + 16 * $sizes.Count
+        $pngs = foreach ($size in $sizes) {
+            $bitmap = [Drawing.Bitmap]::new($image, $size, $size)
+            $stream = [IO.MemoryStream]::new()
+            $bitmap.Save($stream, [Drawing.Imaging.ImageFormat]::Png)
+            $writer.Write([byte]($size % 256))
+            $writer.Write([byte]($size % 256))
+            $writer.Write([uint16]0)
+            $writer.Write([uint16]1)
+            $writer.Write([uint16]32)
+            $writer.Write([uint32]$stream.Length)
+            $writer.Write([uint32]$offset)
+            $offset += $stream.Length
+            ,$stream.ToArray()
+            $stream.Dispose()
+            $bitmap.Dispose()
+        }
+        foreach ($png in $pngs) { $writer.Write([byte[]]$png) }
+    } finally {
+        $writer.Dispose()
+        $image.Dispose()
+    }
+}
+
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (!$vs) { throw 'Install Visual Studio Build Tools with Desktop development with C++.' }
+& "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+
+if ((Get-FileHash "$root\Segmenter\model.bin").Hash -ne '8fce60d70ed9b124b9983336b2b5ad6b5b0897f854b047f609c9ab27389dc5ec') {
+    throw 'Model checksum mismatch'
+}
+New-Item -ItemType Directory -Force $build, $dist | Out-Null
+Push-Location $build
+$oldFlags = $env:RUSTFLAGS
+try {
+    $env:RUSTFLAGS = "$oldFlags -C target-feature=+crt-static"
+    $cargo = '--locked', '--manifest-path', "$root\Segmenter\Cargo.toml", '--target', $target, '--target-dir', "$root\Segmenter\target"
+    if ($Test) { Invoke-BuildTool cargo (@('test') + $cargo) }
+    Invoke-BuildTool cargo (@('build', '--release') + $cargo)
+    $options = @('/nologo', '/std:c++20', '/utf-8', '/permissive-', '/EHsc', '/MT', '/O2', '/W4',
+        '/DUNICODE', '/D_UNICODE', '/DNOMINMAX', '/D_WIN32_WINNT=0x0A00', '/I.',
+        "/I$root\Sources\CSegmenter\include", "/I$root\Windows")
+    $libs = @("$root\Segmenter\target\$target\release\saltor_segmenter.lib",
+        'kernel32.lib', 'ntdll.lib', 'userenv.lib', 'ws2_32.lib', 'dbghelp.lib', 'synchronization.lib',
+        'user32.lib', 'advapi32.lib', 'shell32.lib', 'gdi32.lib', 'ole32.lib', 'oleaut32.lib', 'imm32.lib', 'icu.lib')
+    $common = "$root\Windows\Navigation.cpp", "$root\Windows\Field.cpp"
+    Invoke-BuildTool cl ($options + '/c' + $common)
+    $libs += 'Navigation.obj', 'Field.obj'
+    if ($Test) {
+        Write-Fixtures
+        Invoke-BuildTool cl ($options + @("$root\Tests\Windows\Tests.cpp", '/Fe:Tests.exe') + $libs)
+        Invoke-BuildTool '.\Tests.exe'
+    }
+    Write-AppIcon
+    Invoke-BuildTool rc @('/nologo', '/c65001', '/i.', '/foSaltor.res', "$root\Windows\Saltor.rc")
+    Invoke-BuildTool cl ($options + @("$root\Windows\App.cpp", "$root\Windows\Focus.cpp", "$root\Windows\Keyboard.cpp",
+        'Saltor.res', '/Fe:Saltor.exe') + $libs +
+        @('/link', '/SUBSYSTEM:WINDOWS', '/MANIFEST:EMBED', "/MANIFESTINPUT:$root\Windows\Saltor.manifest"))
+    $files = @("$build\Saltor.exe") + (Get-ChildItem "$root\Resources\*.txt").FullName
+    Copy-Item -LiteralPath $files -Destination $dist -Force
+    Compress-Archive -LiteralPath $files -DestinationPath "$dist.zip" -Force
+    Write-Host "Created $dist.zip"
+} finally {
+    $env:RUSTFLAGS = $oldFlags
+    Pop-Location
+}

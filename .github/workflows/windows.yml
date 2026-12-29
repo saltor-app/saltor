@@ -1,0 +1,20 @@
+name: Windows build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and package Saltor for Windows x64
+        shell: pwsh
+        run: ./Scripts/build-windows.ps1 -Test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Saltor-Windows-x64
+          path: dist/Saltor-Windows-x64.zip
+          if-no-files-found: error
