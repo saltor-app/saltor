@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Saltor — Macの日本語カーソル移動を、単語ごとに。</title>
-<meta name="description" content="Saltorは、Macで日本語を確定したあとに、Option＋← で単語ごとに戻れるメニューバーアプリです。13秒の動画と入力デモで、誤変換を直す操作を試せます。">
+<title>Saltor — 日本語のカーソルはもっと跳べる</title>
+<meta name="description" content="Saltorは、Macで日本語の文章を編集するときに、Option + ← / → で単語ごとにカーソルを動かせるメニューバーアプリです。13秒の動画とブラウザ上のデモで動作を試せます。">
 <link rel="canonical" href="https://saltor-app.github.io/saltor/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="Saltor — 直したい言葉へ、すぐに。">
-<meta property="og:description" content="一括変換で気づいた誤変換。Option＋← で単語ごとに戻る操作を、ブラウザで試せます。">
+<meta property="og:title" content="Saltor — 日本語のカーソルはもっと跳べる">
+<meta property="og:description" content="Macで日本語の文章を編集するとき、Option + ← / → で単語ごとにカーソルを動かせるアプリです。ブラウザ上で動作を試せます。">
 <meta property="og:url" content="https://saltor-app.github.io/saltor/">
 <meta property="og:image" content="https://saltor-app.github.io/saltor/saltor-demo.webp">
-<meta property="og:image:alt" content="Saltorの日本語カーソル移動デモ">
+<meta property="og:image:alt" content="Saltorによる日本語の単語ごとのカーソル移動デモ">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='64 64 896 896'%3E%3Crect x='64' y='64' width='896' height='896' rx='206' fill='%230071E3'/%3E%3Crect x='610' y='636' width='218' height='82' rx='41' fill='%23fff' fill-opacity='.35'/%3E%3Crect x='340' y='636' width='218' height='82' rx='41' fill='%23fff' fill-opacity='.62'/%3E%3Cpath d='M799 444C714 256 524 286 388 361' fill='none' stroke='%23fff' stroke-width='52' stroke-linecap='round'/%3E%3Cpath d='M415 283L380 366L469 380' fill='none' stroke='%23fff' stroke-width='52' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='234' y='422' width='48' height='314' rx='24' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -677,19 +677,19 @@
     </div>
     <h1 class="s-hero-title">Saltor</h1>
     <nav class="s-nav" aria-label="ページ内リンク">
-      <a href="#install">Mac版について</a>
+      <a href="#install">Macで使う</a>
       <a href="#demo" class="s-demo-link">試してみる</a>
     </nav>
   </header>
 
   <div class="s-intro">
-    <h2><span>直したい言葉へ、</span><span>すぐに。</span></h2>
-    <p><span>Macで日本語を確定したあとも、</span><span>Option ＋ ← で<span>単語ごとに戻れます。</span></span></p>
+    <h2><span>日本語のカーソルは</span><span>もっと跳べる</span></h2>
+    <p><span>Macで日本語を編集するとき、</span><span>Option + ← / → で<span>単語ごとに移動できます。</span></span></p>
   </div>
   <div class="s-film">
     <video id="demoFilm" controls autoplay muted playsinline loop preload="auto"
            width="1920" height="1080" poster="saltor-demo.webp"
-           aria-label="Saltorの操作デモ。「明日は講演でピクニックです。」と一括変換して確定。Optionキーを押しながら左矢印を4回押して9文字分戻り、「講演」を「公園」に打ち直します。">
+           aria-label="Saltorの操作デモ。「明日は講演でピクニックです。」と誤って変換を確定したあと、Optionキーを押しながら左矢印を4回押して9文字分戻り、「講演」を「公園」に打ち直します。">
       <source src="saltor-demo-mobile.mp4" type="video/mp4" media="(max-width: 600px) and (orientation: portrait)"
               data-poster="saltor-demo-mobile.webp">
       <source src="saltor-demo.mp4" type="video/mp4">
@@ -716,20 +716,20 @@
     </button>
   </div>
 
-  <!-- ブラウザで試せる入力デモ -->
-  <section class="s-window" id="demo" aria-label="Saltor デモ入力画面">
+  <!-- ブラウザで試せる動作デモ -->
+  <section class="s-window" id="demo" aria-label="Saltorの動作デモ">
     <div class="s-titlebar">
       <div class="s-lights" aria-hidden="true">
         <span class="s-light r"></span>
         <span class="s-light y"></span>
         <span class="s-light g"></span>
       </div>
-      <div class="s-win-title">入力デモ</div>
-      <div id="statusText" class="s-status-pill">⌥ ← で戻る</div>
+      <div class="s-win-title">動作デモ</div>
+      <div id="statusText" class="s-status-pill">⌥ ← / → で移動</div>
     </div>
 
     <div class="s-window-body">
-      <p class="s-instruction">「動画の例文」で「← 前の単語」を4回押してみましょう。文末から「講演」のすぐ後ろまで戻ったら、「公園」に打ち直せます。</p>
+      <p class="s-instruction">「動画の例文」が選ばれた状態で「← 前の単語」を4回押してみてください。文末から「講演」のすぐ後ろまでカーソルが戻り、「公園」に打ち直せます。</p>
       <div class="s-samples-row">
         <span class="s-samples-label">サンプル</span>
         <div id="samples" class="s-segmented" role="tablist" aria-label="サンプル例文">
@@ -737,7 +737,7 @@
         </div>
       </div>
 
-      <textarea id="editor" class="s-textarea" spellcheck="false" aria-label="テスト入力欄" placeholder="任意の文章を入力して ⌥ / Alt + ← / → を押してください">明日は講演でピクニックです。</textarea>
+      <textarea id="editor" class="s-textarea" spellcheck="false" aria-label="文章の入力欄" placeholder="好きな文章を入力して、⌥ / Alt + ← / → を押してみてください">明日は講演でピクニックです。</textarea>
 
       <div class="s-toolbar">
         <div class="s-btn-group">
@@ -759,7 +759,7 @@
 
       <div class="s-preview-well">
         <div class="s-preview-meta">
-          <span>停止位置トラック（<kbd>⌥ / Alt</kbd> + <kbd>←</kbd><kbd>→</kbd>・クリック・またはドラッグ＆フリックで移動）</span>
+          <span>カーソルの停止位置（<kbd>⌥ / Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd>、クリックやドラッグで移動）</span>
           <span id="posLabel">位置 14 / 14</span>
         </div>
         <div id="trackViewport" class="s-track-viewport">
@@ -774,9 +774,9 @@
   </section>
 
   <section class="s-mac" id="install">
-    <h2>Mac版について</h2>
-    <p>SaltorはmacOS 14以降向けに開発中です。<br>アプリの配布開始までは、このページで単語ごとの移動を試せます。</p>
-    <a href="https://github.com/saltor-app/saltor#macの初期設定">Macの初期設定とビルド手順をGitHubで見る</a>
+    <h2>Macで使う</h2>
+    <p>SaltorはmacOS 14以降向けに開発中のメニューバーアプリです。<br>配布の準備が整うまでは、このページで単語ごとの移動を試せます。</p>
+    <a href="https://github.com/saltor-app/saltor#macの初期設定">初期設定とビルド手順をGitHubで見る</a>
   </section>
 </div>
 
@@ -881,11 +881,11 @@
 
   const SAMPLES = [
     { label: "動画の例文", text: "明日は講演でピクニックです。", pos: 14 },
-    { label: "基本例文", text: "私は東京都に住んでいます。", pos: 2 },
-    { label: "英日混在", text: "macOSでSwiftUIを使う", pos: 5 },
-    { label: "小数・空白", text: "版2.1  更新", pos: 2 },
+    { label: "基本の例文", text: "私は東京都に住んでいます。", pos: 2 },
+    { label: "英語と日本語", text: "macOSでSwiftUIを使う", pos: 5 },
+    { label: "小数と空白", text: "版2.1  更新", pos: 2 },
     { label: "絵文字", text: "私🧑‍💻は", pos: 1 },
-    { label: "改行・空行", text: "私\n\n猫", pos: 2 },
+    { label: "改行と空行", text: "私\n\n猫", pos: 2 },
     { label: "英語のみ", text: "Hello world", pos: 0 },
   ];
 
@@ -1014,10 +1014,10 @@
   }
 
   function computeTarget(text, selStart, selEnd, direction, japaneseOnly) {
-    if (!text.length) return { pass: true, reason: "テキストが空です" };
+    if (!text.length) return { pass: true, reason: "文章が空です" };
     const anchor = direction === "left" ? selStart : selEnd;
     if (anchor > 0 && anchor < text.length && text.charCodeAt(anchor - 1) === 13 && text.charCodeAt(anchor) === 10) {
-      return { pass: true, reason: "CRLFの途中位置" };
+      return { pass: true, reason: "改行コードの途中" };
     }
     let left = anchor;
     while (left > 0 && !isBreakUnit(text.charCodeAt(left - 1))) left--;
@@ -1044,10 +1044,10 @@
         while (s > 0 && !isBreakUnit(text.charCodeAt(s - 1))) s--;
         jp = containsJapaneseUTF16(text, s, e);
       }
-      if (!jp) return { pass: true, reason: "非日本語行（標準操作）" };
+      if (!jp) return { pass: true, reason: "日本語がない行（標準の移動）" };
     }
 
-    if (selEnd > selStart) return { target: anchor, reason: "選択を端へ畳み込み" };
+    if (selEnd > selStart) return { target: anchor, reason: "選択を解除して端へ移動" };
 
     const line = text.slice(left, right);
     const relative = anchor - left;
@@ -1056,7 +1056,7 @@
 
     const ends = predictEnds(line);
     const stop = nextStop(relative, direction, line, ends);
-    if (stop === null) return { pass: true, reason: "標準操作" };
+    if (stop === null) return { pass: true, reason: "標準の移動" };
     return { target: left + stop, reason: `${anchor} → ${left + stop}` };
   }
 
@@ -1278,7 +1278,7 @@
     const selEnd = editor.selectionEnd;
     const textLen = editor.value.length;
     posLabel.textContent = selEnd > selStart
-      ? `選択 ${selStart}..${selEnd} / ${textLen}`
+      ? `選択 ${selStart}〜${selEnd} / ${textLen}`
       : `位置 ${selStart} / ${textLen}`;
 
     if (offsetPositions.size === 0) {
@@ -1353,7 +1353,7 @@
     if (!text.length) {
       const hint = document.createElement("span");
       hint.className = "s-empty-hint";
-      hint.textContent = "文字を入力すると停止位置が表示されます";
+      hint.textContent = "文章を入力すると、カーソルの停止位置が表示されます";
       trackContent.appendChild(hint);
       hasCaretInit = false;
       updateCaretTarget(false);
@@ -1592,7 +1592,7 @@
     moveSampleIndicator(null);
     editor.value = "";
     editor.focus();
-    setStatus("クリア", false);
+    setStatus("クリアしました", false);
     rebuildTrack(true);
   });
   btnUndoClear.addEventListener("click", () => {
